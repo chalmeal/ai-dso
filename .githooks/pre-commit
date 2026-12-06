@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# ai-dso pre-commit hook
+#   1. シークレットの検出（gitleaks があれば gitleaks、なければ簡易パターン）
+#   2. ステージ内容がセキュリティレビュー済みかの検証
+#
+# 有効化: scripts/setup.sh（git config core.hooksPath .githooks）
+set -euo pipefail
+
+cd "$(git rev-parse --show-toplevel)"
+# shellcheck source=../scripts/security-review/lib.sh
+. scripts/security-review/lib.sh
+
+# --- 緊急時のスキップ（理由を必須とし、ログに残す） -------------------------
+if [ -n "${AIDSO_SKIP_SECURITY_REVIEW:-}" ]; then
+  log="$(git rev-parse --git-path ai-dso/skip.log)"
+  mkdir -p "$(dirname "$log")"
+  printf '%s\t%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(git config user.name || echo unknown)" \
+    "$(aidso_staged_tree)" "$AIDSO_SKIP_SECURITY_REVIEW" >> "$log"
+  echo "[ai-dso] 警告: セキュリティレビューをスキップしました（理由: ${AIDSO_SKIP_SECURITY_REVIEW}）" >&2
+  echo "[ai-dso]       事後に必ずレビューを実施してください。記録: $log" >&2
+  exit 0
+fi
+
+# --- 1. シークレット検出 ----------------------------------------------------
+if ! aidso_secret_scan; then
+  echo "[ai-dso] コミットを中止しました: シークレットを除去してから再ステージしてください。" >&2
+  exit 1
+fi
+
+# --- 2. セキュリティレビュー済みか ------------------------------------------
+if ! aidso_is_reviewed; then
+  cat >&2 <<'EOF'
+[ai-dso] コミットを中止しました: ステージされた内容はセキュリティレビューが未実施です。
+
+  次のいずれかでレビューを実施してください（合格するとコミットできます）:
+    - Claude Code 上で:   /pre-commit-security-review
+    - ターミナルから:     scripts/security-review/run.sh
+
+  ※ レビュー後にステージ内容を変更した場合は再レビューが必要です。
+EOF
+  exit 1
+fi
+
+exit 0
