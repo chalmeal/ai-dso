@@ -1,2 +1,30 @@
 # ai-dso
-AI + DevSecOps
+
+**AI + DevSecOps** — AI駆動開発とDevSecOpsの考え方を組み合わせた開発手法
+
+## 概要
+
+ai-dso は、AIエージェントを開発プロセスの中心的な担い手として活用しながら、
+開発（Dev）・セキュリティ（Sec）・運用（Ops）を一体として回すための開発手法です。
+**AIが速く作り、仕組みが継続的に検証し、人間が判断と責任を持つ**という役割分担によって、
+スピードと安全性の両立を目指します。
+
+背景・基本原則・開発ライフサイクルは [手法の全体像](ai-dso/methods/overview.md) を参照してください。
+
+## ディレクトリ・ファイル一覧
+
+| パス | 説明 |
+| --- | --- |
+| [ai-dso/](ai-dso/README.md) | 開発手法のドキュメント |
+| [apps/](apps/README.md) | 手法を適用するアプリケーション |
+| [infra/](infra/README.md) | インフラ定義（IaC） |
+| [docs/](docs/README.md) | 補足ドキュメント |
+| [scripts/](scripts/) | セットアップ・セキュリティレビュー用スクリプト（`setup.sh` でクローン後の初期設定） |
+| [.githooks/](.githooks/) | git hooks（コミット前のシークレット検出・セキュリティレビュー検証） |
+| [.claude/](.claude/) | Claude Code の skill・hook 設定 |
+| [AGENTS.md](AGENTS.md) | AIエージェント向けの共通ルール |
+| [CLAUDE.md](CLAUDE.md) | Claude Code 用設定（AGENTS.md を参照） |
+| [LICENSE](LICENSE) | MIT License |
+
+> クローン後は `scripts/setup.sh` を実行してください。コミット前のセキュリティレビューが必須になります
+> （詳細: [コミット前セキュリティレビュー](ai-dso/methods/security/git/pre-commit-review.md)）。

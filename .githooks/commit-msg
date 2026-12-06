@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# ai-dso commit-msg hook
+# コミットメッセージにセキュリティレビューのトレーラーを付与し、追跡可能にする。
+#   Security-Review: <tree-hash>   … レビュー済み
+#   Security-Review: skipped       … AIDSO_SKIP_SECURITY_REVIEW でスキップ
+#   （HEADから内容の変更がない場合は付与しない）
+set -euo pipefail
+
+msg_file="$1"
+cd "$(git rev-parse --show-toplevel)"
+# shellcheck source=../scripts/security-review/lib.sh
+. scripts/security-review/lib.sh
+
+tree="$(aidso_staged_tree)"
+[ "$tree" = "$(aidso_head_tree)" ] && exit 0
+
+if [ -n "${AIDSO_SKIP_SECURITY_REVIEW:-}" ]; then
+  value="skipped"
+else
+  value="$tree"
+fi
+
+git interpret-trailers --in-place --if-exists replace \
+  --trailer "Security-Review: ${value}" "$msg_file"
