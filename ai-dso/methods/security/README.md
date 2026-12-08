@@ -11,3 +11,5 @@
 | [standards/](standards/README.md) | 参照する外部標準（OWASP各種、IPA）ごとの具体的内容とai-dsoでの活用方針 |
 | [git/](git/README.md) | Git へのコミット時に適用するセキュリティ制御 |
 | [ci/](ci/README.md) | GitHub 上の PR で実行するセキュリティ CI |
+| [agent/](agent/README.md) | AI エージェント（Claude Code）の権限設定 |
+| [incident/](incident/README.md) | 脆弱性・シークレット漏えいなどのインシデント対応手順 |

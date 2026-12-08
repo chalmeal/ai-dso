@@ -5,6 +5,12 @@
 # ステージ内容が1バイトでも変わればハッシュが変わり、再レビューが必要になる。
 # 記録先は .git 配下（リポジトリにはコミットされない）。
 
+# 代表的なシークレット（APIキー・トークン・秘密鍵）の検出パターン（grep -E）
+# コミット前のシークレット検出（gitleaks がない場合）と、Claude Code へのプロンプトの検査で共用する。
+# 秘密鍵は、鍵の話題に触れただけの文章で止まらないよう、PEM のヘッダ行の形（-----BEGIN ... PRIVATE KEY-----、PGP は ... PRIVATE KEY BLOCK-----）で検出する。
+# shellcheck disable=SC2034 # source した側で使う
+AIDSO_SECRET_PATTERNS='AKIA[0-9A-Z]{16}|-----BEGIN( [A-Z]+)? PRIVATE KEY( BLOCK)?-----|gh[pousr]_[A-Za-z0-9]{36}|xox[baprs]-[A-Za-z0-9-]{10,}|sk-ant-[A-Za-z0-9_-]{20,}|sk-[A-Za-z0-9]{32,}|AIza[0-9A-Za-z_-]{35}'
+
 # ステージ済み内容のツリーハッシュ（GIT_INDEX_FILE を尊重するため git commit -a でも正しく動く）
 aidso_staged_tree() {
   git write-tree
@@ -139,11 +145,10 @@ aidso_secret_scan() {
   fi
 
   # フォールバック: 追加行のみを対象に代表的なシークレットパターンを検出
-  local patterns found=0 f
-  patterns='AKIA[0-9A-Z]{16}|BEGIN( [A-Z]+)? PRIVATE KEY|gh[pousr]_[A-Za-z0-9]{36}|xox[baprs]-[A-Za-z0-9-]{10,}|sk-ant-[A-Za-z0-9_-]{20,}|sk-[A-Za-z0-9]{32,}|AIza[0-9A-Za-z_-]{35}'
+  local found=0 f
   while IFS= read -r f; do
     # grep -q は一致した時点で終了し、pipefail 下では前段が SIGPIPE で失敗して「不一致」扱いになるため使わない
-    if aidso_staged_diff -U0 -- "$f" | grep -E '^\+[^+]' | grep -E "$patterns" >/dev/null; then
+    if aidso_staged_diff -U0 -- "$f" | grep -E '^\+[^+]' | grep -E -- "$AIDSO_SECRET_PATTERNS" >/dev/null; then
       # 値そのものは表示しない（ターミナルやログへの二次漏えい防止）
       [ "$found" -eq 0 ] && echo "[ai-dso] シークレットと思われる文字列がステージされています:" >&2
       echo "  - $f" >&2

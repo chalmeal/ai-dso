@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ai-dso: セキュリティレビューの仕組み（git hooks・Claude Code hook・CI 用スクリプト）の回帰テスト
+# ai-dso: セキュリティの仕組み（git hooks・Claude Code hook・CI 用スクリプト）の回帰テスト
 #
 # 使い方: tests/security-review/run-tests.sh [<リポジトリのルート>]
 #
@@ -184,7 +184,50 @@ echo g > docs/other/g.md; git add docs/other/g.md; git commit -q --no-verify -m 
 out="$(scripts/security-review/ci-check-trailers.sh "$APPROVED" HEAD)"
 grep -q '%250A::error::x' <<< "$out"; check "コミットメッセージ内の % をエスケープ" 0 $?
 grep -q 'injected' <<< "$out"; check "コミットメッセージの本文は出力しない" 1 $?
-[ "$(grep -c '^::' <<< "$out")" = "$(grep -cE '^::(error|warning) title=' <<< "$out")" ]; check "コミットメッセージからアノテーションを注入できない" 0 $?
+injected=1; [ "$(grep -c '^::' <<< "$out")" = "$(grep -cE '^::(error|warning) title=' <<< "$out")" ] && injected=0
+check "コミットメッセージからアノテーションを注入できない" 0 "$injected"
+
+echo "== K. プロンプトの認証情報検査（UserPromptSubmit hook） =="
+# 判定は終了コード（2 = 送信を止める、0 = 送信する）
+prompt_hook() { CLAUDE_PROJECT_DIR="$WORK" bash .claude/hooks/block-secrets-in-prompt.sh <<< "$1" >/dev/null 2>&1; echo $?; }
+prompt_json() { printf '%s' "$1" | jq -Rs '{hook_event_name:"UserPromptSubmit",prompt:.}'; }
+# 検出対象の文字列は、このファイル自体がシークレットスキャンに検出されないよう分割して組み立てる
+fake_aws="AK""IAABCDEFGHIJKLMNOP"
+fake_ant="sk-""ant-api03-abcdefghijklmnopqrstuvwxyz"
+fake_gh="gh""p_abcdefghijklmnopqrstuvwxyz0123456789"
+fake_pem_header="-----BEGIN RSA PRIV""ATE KEY-----"
+check "通常のプロンプトは送信する" 0 "$(prompt_hook "$(prompt_json 'このエラーの原因を調べて')")"
+check "AWS アクセスキーを止める" 2 "$(prompt_hook "$(prompt_json "キーは $fake_aws です")")"
+check "Anthropic API キーを止める" 2 "$(prompt_hook "$(prompt_json "$fake_ant")")"
+check "GitHub トークンを止める" 2 "$(prompt_hook "$(prompt_json "token=$fake_gh")")"
+check "複数行の秘密鍵を止める" 2 "$(prompt_hook "$(prompt_json "$(printf '鍵です\n%s\nMIIEow\n' "$fake_pem_header")")")"
+check "PGP 秘密鍵を止める" 2 "$(prompt_hook "$(prompt_json "-----BEGIN PGP PRIV""ATE KEY BLOCK-----")")"
+check "秘密鍵の話題に触れただけでは止めない" 0 "$(prompt_hook "$(prompt_json 'BEGIN PRIVATE KEY で始まるファイルを .gitignore に入れて')")"
+check "長大なプロンプトの末尾の認証情報も止める" 2 "$(prompt_hook "$(prompt_json "$(printf 'x%.0s' $(seq 1 300000)) $fake_aws")")"
+check "入力を解析できない場合は止める" 2 "$(prompt_hook 'not json')"
+out="$(CLAUDE_PROJECT_DIR="$WORK" bash .claude/hooks/block-secrets-in-prompt.sh <<< "$(prompt_json "$fake_ant")" 2>&1)"
+grep -qF -- "$fake_ant" <<< "$out"; check "警告に検出した値を含めない" 1 $?
+
+echo "== L. PR 本文のセキュリティレビュー記載（pr-summary.sh / ci-check-pr-body.sh） =="
+git reset -q --hard "$APPROVED"
+echo l1 > docs/other/l1.md; git add docs/other/l1.md; commit "l1"
+L1_TREE="$(git rev-parse 'HEAD^{tree}')"
+echo l2 > docs/other/l2.md; git add docs/other/l2.md; commit "l2"
+L2_TREE="$(git rev-parse 'HEAD^{tree}')"
+summary="$(scripts/security-review/pr-summary.sh "$APPROVED" HEAD)"; check "本文の生成" 0 $?
+grep -q '^## セキュリティレビュー$' <<< "$summary"; check "節の見出しを出力" 0 $?
+grep -qF "${L1_TREE:0:12}" <<< "$summary" && grep -qF "${L2_TREE:0:12}" <<< "$summary"; check "各コミットのレビューのハッシュを出力" 0 $?
+grep -q '^test report$' <<< "$summary"; check "記録の本文を出力" 0 $?
+grep -qE '^- (tree|files):' <<< "$summary"; check "記録のメタデータは出力しない" 1 $?
+scripts/security-review/ci-check-pr-body.sh "$APPROVED" HEAD <<< "$(printf '## 概要\n\nx\n\n%s\n\n## テスト計画\n- [x] y\n' "$summary")" >/dev/null; check "生成した本文は合格" 0 $?
+scripts/security-review/ci-check-pr-body.sh "$APPROVED" HEAD <<< "${summary//$'\n'/$'\r\n'}" >/dev/null; check "改行が CRLF の本文も合格" 0 $?
+scripts/security-review/ci-check-pr-body.sh "$APPROVED" HEAD <<< '## 概要' >/dev/null; check "節がない本文は失敗" 1 $?
+scripts/security-review/ci-check-pr-body.sh "$APPROVED" HEAD <<< "$(grep -vF "${L2_TREE:0:12}" <<< "$summary")" >/dev/null; check "コミットの記載漏れは失敗" 1 $?
+scripts/security-review/ci-check-pr-body.sh "$APPROVED" HEAD <<< "$(printf '## セキュリティレビュー\n\nなし\n\n## 補足\n%s\n%s\n' "${L1_TREE:0:12}" "${L2_TREE:0:12}")" >/dev/null; check "節の外にあるハッシュは数えない" 1 $?
+echo l3 > docs/other/l3.md; git add docs/other/l3.md; git commit -q --no-verify -m "l3 no review" >/dev/null 2>&1
+scripts/security-review/ci-check-pr-body.sh "$APPROVED" HEAD <<< "$summary" >/dev/null; check "トレーラーのないコミットは対象外（#2 で検出）" 0 $?
+out="$(scripts/security-review/ci-check-pr-body.sh "$APPROVED" HEAD <<< $'## x\n::error::injected' 2>&1)"
+grep -q 'injected' <<< "$out"; check "PR 本文を出力しない" 1 $?
 
 echo
 echo "結果: OK=${pass} NG=${fail}"
