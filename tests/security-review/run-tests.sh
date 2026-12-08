@@ -43,7 +43,8 @@ hook() { # Claude Code hook に JSON を渡し、deny / allow を出力する
   out="$(CLAUDE_PROJECT_DIR="$WORK" bash .claude/hooks/require-security-review.sh <<< "$1" 2>&1)"
   if grep -q '"deny"' <<< "$out"; then echo deny; else echo allow; fi
 }
-bash_json() { jq -n --arg c "$1" '{tool_name:"Bash",tool_input:{command:$c}}'; }
+# コマンドは標準入力で jq に渡す（Linux では1引数あたり 128KB の上限があり、長大なコマンドを --arg で渡せない）
+bash_json() { printf '%s' "$1" | jq -Rs '{tool_name:"Bash",tool_input:{command:.}}'; }
 edit_json() { jq -n --arg p "$WORK/$1" --arg o "$2" --arg n "$3" '{tool_name:"Edit",tool_input:{file_path:$p,old_string:$o,new_string:$n}}'; }
 write_json() { jq -n --arg p "$WORK/$1" --arg c "$2" '{tool_name:"Write",tool_input:{file_path:$p,content:$c}}'; }
 # base-sec のテスト用文書（変更者・承認者が空欄の行を含む）
