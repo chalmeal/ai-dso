@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 脆弱性・シークレット漏えいの報告
+    url: https://github.com/chalmeal/ai-dso/security/policy
+    about: 脆弱性やシークレットの漏えいは Issue に書かず、SECURITY.md の窓口から報告してください。

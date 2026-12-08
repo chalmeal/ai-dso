@@ -1,13 +1,14 @@
 # プロジェクト裁量の範囲
 
 ai-dso の開発手法は、プロジェクトの特性に合わせて変えてよいものを基本とします。
-ただし、AI駆動ハーネス・security・operation に関わる部分は必須とし、プロジェクトの判断では変えません。
+ただし、開発フロー・AI駆動ハーネス・security・operation に関わる部分は必須とし、プロジェクトの判断では変えません。
 ここでは、どこまでを裁量とするか、また security・operation の基準とプロジェクトが合わないときにどうするかを定めます。
 
 ## 必須の範囲（変更しない）
 
 | 区分 | 内容 |
 | --- | --- |
+| 開発フロー | [workflow.md](workflow.md) の手順（起案 → 詳細化 → 対応 → レビュー）、種別、ブランチ名 |
 | AI駆動ハーネス | [harness.md](harness.md) の流れ（計画 → 承認 → 実装 → 記録）、[adr.md](adr.md) の ADR の記録 |
 | security | [セキュリティ方針](../security/policy.md)、[base-sec](../../../docs/security/base-sec/README.md)、[pj-sec](../../../docs/security/pj-sec/README.md)、[コミット前セキュリティレビュー](../security/git/pre-commit-review.md)、[セキュリティ CI](../security/ci/security-ci.md)、[AI エージェントの権限設定](../security/agent/claude-code.md)、[インシデント対応](../security/incident/README.md) |
 | operation | [operation](../operation/README.md) で定める、開発側が守る事項（operation の整備に合わせてここに追加する） |
@@ -19,8 +20,9 @@ AI駆動ハーネスについては、計画のひな形への項目の追加（
 
 上記以外はプロジェクトの判断で選んでかまいません。例えば次のようなものです。
 
-- 開発プロセス（スクラム、カンバンなど）、作業の単位や進め方
-- ブランチ戦略、コミットメッセージの書き方
+- タスク管理ツール（GitHub Issues を推奨。Backlog、リポジトリ内のフォルダなども可）
+- 開発プロセスの進め方（スクラム、カンバンなど）、作業の単位
+- コミットメッセージの書き方
 - テストの方針（テストの種類、カバレッジの目標など）
 - 言語・フレームワーク・ライブラリ・コーディング規約
 

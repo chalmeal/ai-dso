@@ -1,0 +1,36 @@
+name: "hotfix（緊急修正）"
+description: "本番で起きている問題に緊急で対応したい"
+title: "[hotfix] "
+labels: ["hotfix"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        やりたいことを箇条書きで書いてください。雑なイメージで構いません。影響調査などの詳細化は、このあと AI が行います。
+        認証情報や内部情報は書かないでください。脆弱性は Issue ではなく、SECURITY.md の窓口から報告してください。
+  - type: textarea
+    id: idea
+    attributes:
+      label: やりたいこと
+      description: "何が起きているか、どう直したいか"
+      placeholder: |
+        - 本番で〜が起きている
+        - 〜を〜すれば止められそう
+    validations:
+      required: true
+  - type: textarea
+    id: urgency
+    attributes:
+      label: 緊急性・影響範囲（分かれば）
+      placeholder: |
+        - 影響を受けている利用者・機能
+        - いつまでに直す必要があるか
+    validations:
+      required: false
+  - type: textarea
+    id: refinement
+    attributes:
+      label: 詳細化（AI が記入）
+      description: 起票時は空欄のままにしてください。AI が影響調査の結果を記入します。
+    validations:
+      required: false

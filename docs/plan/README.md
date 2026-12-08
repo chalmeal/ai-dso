@@ -19,3 +19,4 @@ ADR の書き方は [ADR](../../ai-dso/methods/develop/adr.md) を参照して�
 | 計画 | 状態 | 概要 | ADR |
 | --- | --- | --- | --- |
 | [2026-12-08-develop-harness.md](2026-12-08-develop-harness.md) | 完了 | develop 手法の整備（AI駆動ハーネスと必須範囲の定義） | ADR-001〜005 |
+| [2026-12-08-dev-workflow.md](2026-12-08-dev-workflow.md) | 完了 | 開発フロー（起案 → 詳細化 → 対応 → レビュー）とブランチ種別の整備 | ADR-006〜008 |

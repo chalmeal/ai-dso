@@ -10,3 +10,8 @@ updates:
       default-days: 7
     commit-message:
       prefix: ci
+    # 種別ラベル（開発フロー）。labels を指定すると既定のラベルが付かなくなるため、既定の2つも明示する
+    labels:
+      - chore
+      - dependencies
+      - github_actions
