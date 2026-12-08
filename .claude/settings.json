@@ -52,6 +52,18 @@
   },
   "enableAllProjectMcpServers": false,
   "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/block-secrets-in-prompt.sh",
+            "onFailure": "block",
+            "statusMessage": "プロンプトに認証情報が含まれていないか確認中..."
+          }
+        ]
+      }
+    ],
     "PreToolUse": [
       {
         "matcher": "Bash",

@@ -8,4 +8,4 @@ AI エージェント（Claude Code 等）に与える権限と、その制御�
 
 | パス | 説明 |
 | --- | --- |
-| [claude-code.md](claude-code.md) | Claude Code の権限設定：拒否・確認する操作とその理由、MCP サーバーの扱い、設定の優先順位、限界 |
+| [claude-code.md](claude-code.md) | Claude Code の権限設定：拒否・確認する操作とその理由、プロンプトの認証情報検査、MCP サーバーの扱い、設定の優先順位、限界 |
