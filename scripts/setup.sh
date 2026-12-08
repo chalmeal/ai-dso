@@ -15,3 +15,13 @@ fi
 if ! command -v claude >/dev/null 2>&1; then
   echo "[ai-dso] 注意: claude コマンドが見つかりません。セキュリティレビューには Claude Code が必要です。"
 fi
+
+# 開発フローのラベル（Issue テンプレート・Dependabot が使う）が GitHub にあるかを確認する。
+# ここでは GitHub 側を変更しない。足りなければ setup-labels.sh の実行を案内する。
+labels_rc=0
+scripts/setup-labels.sh --check >/dev/null 2>&1 || labels_rc=$?
+case "$labels_rc" in
+  0) ;;
+  1) echo "[ai-dso] 開発フローのラベルが GitHub にありません。scripts/setup-labels.sh を実行して作成してください。" ;;
+  *) echo "[ai-dso] 開発フローのラベルを確認できませんでした（gh・jq と gh へのログインが必要です）。リポジトリを作成した直後であれば scripts/setup-labels.sh を実行してください。" ;;
+esac

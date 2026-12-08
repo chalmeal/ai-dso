@@ -19,10 +19,10 @@ ai-dso は、AIエージェントを開発プロセスの中心的な担い手�
 | [apps/](apps/README.md) | 手法を適用するアプリケーション |
 | [infra/](infra/README.md) | インフラ定義（IaC） |
 | [docs/](docs/README.md) | 補足ドキュメント（計画と意思決定の記録、セキュリティ基準） |
-| [scripts/](scripts/) | セットアップ・セキュリティレビュー用スクリプト（`setup.sh` でクローン後の初期設定） |
+| [scripts/](scripts/) | セットアップ・セキュリティレビュー用スクリプト（`setup.sh` でクローン後の初期設定、`setup-labels.sh` で GitHub のラベル作成） |
 | [tests/](tests/README.md) | リポジトリの仕組み（セキュリティレビュー等）のテスト |
 | [.githooks/](.githooks/) | git hooks（コミット前のシークレット検出・セキュリティレビュー検証） |
-| [.github/](.github/) | GitHub Actions のセキュリティ CI、Issue・PR テンプレート、Dependabot 設定（詳細: [セキュリティ CI](ai-dso/methods/security/ci/security-ci.md)） |
+| [.github/](.github/) | GitHub Actions のセキュリティ CI、Issue・PR テンプレート、ラベルの定義（`labels.json`）、Dependabot 設定（詳細: [セキュリティ CI](ai-dso/methods/security/ci/security-ci.md)） |
 | [.claude/](.claude/) | Claude Code の skill・hook・権限設定（詳細: [Claude Code の権限設定](ai-dso/methods/security/agent/claude-code.md)） |
 | [.shellcheckrc](.shellcheckrc) | ShellCheck の設定 |
 | [.gitignore](.gitignore) | コミット対象外のファイル（シークレット・認証情報ファイル等） |
@@ -33,3 +33,6 @@ ai-dso は、AIエージェントを開発プロセスの中心的な担い手�
 
 > クローン後は `scripts/setup.sh` を実行してください。コミット前のセキュリティレビューが必須になります
 > （詳細: [コミット前セキュリティレビュー](ai-dso/methods/security/git/pre-commit-review.md)）。
+>
+> テンプレート・クローンから新しいリポジトリを作成した場合は、`scripts/setup-labels.sh` も1回実行してください。
+> GitHub はラベルを引き継がないため、開発フローの種別ラベル（feat / fix / bug / docs / chore / hotfix など）を作成します。
