@@ -44,8 +44,20 @@
       "Bash(sh -s *)",
       "Bash(bash -s *)"
     ],
-    "ask": [
+    "allow": [
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git push)",
       "Bash(git push *)",
+      "Bash(scripts/security-review/record.sh *)",
+      "Bash(scripts/security-review/pr-summary.sh)",
+      "Bash(scripts/security-review/pr-summary.sh *)",
+      "Bash(gh pr create *)",
+      "Bash(gh pr edit *)",
+      "Bash(gh pr view *)",
+      "Bash(gh pr checks *)"
+    ],
+    "ask": [
       "Bash(curl *)",
       "Bash(wget *)"
     ]

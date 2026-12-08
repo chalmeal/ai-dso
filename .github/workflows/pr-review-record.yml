@@ -1,0 +1,36 @@
+# ai-dso: PR 本文のセキュリティレビュー記載確認
+# PR 本文に、PR の各コミットのセキュリティレビュー結果が記載されているかを確認する。
+# 本文の編集でも再確認するため、security.yml とは別のワークフローにしている。
+# 詳細: ai-dso/methods/security/ci/security-ci.md
+name: security-pr-review-record
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  pr-review-record:
+    name: "#7 PR のセキュリティレビュー記載確認"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: レビュー結果の記載確認
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          base="$(git merge-base "$BASE_SHA" "$HEAD_SHA")"
+          printf '%s' "$PR_BODY" | scripts/security-review/ci-check-pr-body.sh "$base" "$HEAD_SHA"

@@ -30,8 +30,20 @@ flowchart LR
 - レビュー結果は**ステージ内容のツリーハッシュ**（`git write-tree`）ごとに `.git/ai-dso/security-reviews/<hash>.md` に保存されます。
 - ステージ内容が1バイトでも変われば、ハッシュが変わるため再レビューが必要になります。
 - 記録は `.git` 配下のためリポジトリにはコミットされません。コミットには `Security-Review: <hash>` トレーラーが残り、どの内容がレビューされたかを追跡できます。
-- Claude Code 上では、合格の記録（`scripts/security-review/record.sh`）を自動許可していません。記録のたびに人間が承認します。
+- Claude Code 上では、合格の記録（`scripts/security-review/record.sh`）を自動許可しています。コミット前のレビューは AI に一任し、人間による最終判断は PR で行います（下記「PR への記載」）。
 - レビュー記録（`.git/ai-dso/` 配下）を AI エージェントが Write / Edit で直接作成・編集することは Claude Code hook で拒否します。
+
+## PR への記載
+
+レビュー記録は各自の `.git` 内にしかないため、PR 本文にレビュー結果を記載して、PR でのレビューの材料にします。
+
+```bash
+scripts/security-review/pr-summary.sh            # origin/master..HEAD の各コミットのレビュー結果を Markdown で出力
+```
+
+- 出力を PR 本文の「## セキュリティレビュー」節に記載します（[PR テンプレート](../../../../.github/pull_request_template.md)）。
+- PR にコミットを追加したら、生成し直して本文を更新します。
+- 記載漏れは [セキュリティ CI](../ci/security-ci.md) の #7 が検出します。
 
 ## base-sec 変更の承認
 

@@ -208,6 +208,27 @@ check "入力を解析できない場合は止める" 2 "$(prompt_hook 'not json
 out="$(CLAUDE_PROJECT_DIR="$WORK" bash .claude/hooks/block-secrets-in-prompt.sh <<< "$(prompt_json "$fake_ant")" 2>&1)"
 grep -qF -- "$fake_ant" <<< "$out"; check "警告に検出した値を含めない" 1 $?
 
+echo "== L. PR 本文のセキュリティレビュー記載（pr-summary.sh / ci-check-pr-body.sh） =="
+git reset -q --hard "$APPROVED"
+echo l1 > docs/other/l1.md; git add docs/other/l1.md; commit "l1"
+L1_TREE="$(git rev-parse 'HEAD^{tree}')"
+echo l2 > docs/other/l2.md; git add docs/other/l2.md; commit "l2"
+L2_TREE="$(git rev-parse 'HEAD^{tree}')"
+summary="$(scripts/security-review/pr-summary.sh "$APPROVED" HEAD)"; check "本文の生成" 0 $?
+grep -q '^## セキュリティレビュー$' <<< "$summary"; check "節の見出しを出力" 0 $?
+grep -qF "${L1_TREE:0:12}" <<< "$summary" && grep -qF "${L2_TREE:0:12}" <<< "$summary"; check "各コミットのレビューのハッシュを出力" 0 $?
+grep -q '^test report$' <<< "$summary"; check "記録の本文を出力" 0 $?
+grep -qE '^- (tree|files):' <<< "$summary"; check "記録のメタデータは出力しない" 1 $?
+scripts/security-review/ci-check-pr-body.sh "$APPROVED" HEAD <<< "$(printf '## 概要\n\nx\n\n%s\n\n## テスト計画\n- [x] y\n' "$summary")" >/dev/null; check "生成した本文は合格" 0 $?
+scripts/security-review/ci-check-pr-body.sh "$APPROVED" HEAD <<< "${summary//$'\n'/$'\r\n'}" >/dev/null; check "改行が CRLF の本文も合格" 0 $?
+scripts/security-review/ci-check-pr-body.sh "$APPROVED" HEAD <<< '## 概要' >/dev/null; check "節がない本文は失敗" 1 $?
+scripts/security-review/ci-check-pr-body.sh "$APPROVED" HEAD <<< "$(grep -vF "${L2_TREE:0:12}" <<< "$summary")" >/dev/null; check "コミットの記載漏れは失敗" 1 $?
+scripts/security-review/ci-check-pr-body.sh "$APPROVED" HEAD <<< "$(printf '## セキュリティレビュー\n\nなし\n\n## 補足\n%s\n%s\n' "${L1_TREE:0:12}" "${L2_TREE:0:12}")" >/dev/null; check "節の外にあるハッシュは数えない" 1 $?
+echo l3 > docs/other/l3.md; git add docs/other/l3.md; git commit -q --no-verify -m "l3 no review" >/dev/null 2>&1
+scripts/security-review/ci-check-pr-body.sh "$APPROVED" HEAD <<< "$summary" >/dev/null; check "トレーラーのないコミットは対象外（#2 で検出）" 0 $?
+out="$(scripts/security-review/ci-check-pr-body.sh "$APPROVED" HEAD <<< $'## x\n::error::injected' 2>&1)"
+grep -q 'injected' <<< "$out"; check "PR 本文を出力しない" 1 $?
+
 echo
 echo "結果: OK=${pass} NG=${fail}"
 [ "$fail" -eq 0 ]
