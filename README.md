@@ -23,8 +23,10 @@ ai-dso は、AIエージェントを開発プロセスの中心的な担い手�
 | [tests/](tests/README.md) | リポジトリの仕組み（セキュリティレビュー等）のテスト |
 | [.githooks/](.githooks/) | git hooks（コミット前のシークレット検出・セキュリティレビュー検証） |
 | [.github/](.github/) | GitHub Actions のセキュリティ CI、Dependabot 設定（詳細: [セキュリティ CI](ai-dso/methods/security/ci/security-ci.md)） |
-| [.claude/](.claude/) | Claude Code の skill・hook 設定 |
+| [.claude/](.claude/) | Claude Code の skill・hook・権限設定（詳細: [Claude Code の権限設定](ai-dso/methods/security/agent/claude-code.md)） |
 | [.shellcheckrc](.shellcheckrc) | ShellCheck の設定 |
+| [.gitignore](.gitignore) | コミット対象外のファイル（シークレット・認証情報ファイル等） |
+| [SECURITY.md](SECURITY.md) | 脆弱性・シークレット漏えいの報告窓口と対応方針 |
 | [AGENTS.md](AGENTS.md) | AIエージェント向けの共通ルール |
 | [CLAUDE.md](CLAUDE.md) | Claude Code 用設定（AGENTS.md を参照） |
 | [LICENSE](LICENSE) | MIT License |

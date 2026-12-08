@@ -8,6 +8,8 @@
 - 要件定義・設計ではASVS、実装・レビューではOWASP Top10とIPA「安全なウェブサイトの作り方」、CI/CDではDevSecOpsGuidelineとCI/CD Top10、AIエージェントが関わる箇所ではLLM Top10を観点として用いる。各標準の具体的な内容は [ai-dso/methods/security/standards/](ai-dso/methods/security/standards/README.md) を参照。
 - コミット前セキュリティレビューのチェック観点もこの方針に基づく（詳細は下記）。
 - PR では [セキュリティ CI](ai-dso/methods/security/ci/security-ci.md) が同じ確認を行う。CI が失敗している PR はマージしないこと。ワークフローを変更するときは、同ドキュメントの「CI 自体の安全設計」に従うこと。
+- Claude Code の権限設定（`.claude/settings.json` の `permissions`）で拒否された操作を、別のコマンドや経路で回避しないこと。詳細: [ai-dso/methods/security/agent/claude-code.md](ai-dso/methods/security/agent/claude-code.md)
+- 脆弱性やシークレットの漏えいに気付いたら、作業を止めてユーザーに報告し、[インシデント対応](ai-dso/methods/security/incident/response.md)に従うこと。シークレットの値を会話・Issue・コミットに書かないこと。
 - `scripts/security-review/`・`.githooks/`・`.claude/hooks/` を変更したら、`tests/security-review/run-tests.sh` を実行して仕組みが壊れていないことを確認すること。
 
 ## ドキュメント（README.md）の書き方
