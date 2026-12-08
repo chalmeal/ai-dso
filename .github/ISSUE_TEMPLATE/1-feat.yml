@@ -1,0 +1,27 @@
+name: "feat（機能追加）"
+description: "新しい機能を追加したい"
+title: "[feat] "
+labels: ["feat"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        やりたいことを箇条書きで書いてください。雑なイメージで構いません。影響調査などの詳細化は、このあと AI が行います。
+        認証情報や内部情報は書かないでください。脆弱性は Issue ではなく、SECURITY.md の窓口から報告してください。
+  - type: textarea
+    id: idea
+    attributes:
+      label: やりたいこと
+      description: "どんな機能がほしいか、なぜほしいか"
+      placeholder: |
+        - 〜できるようにしたい
+        - 〜のときに〜したい
+    validations:
+      required: true
+  - type: textarea
+    id: refinement
+    attributes:
+      label: 詳細化（AI が記入）
+      description: 起票時は空欄のままにしてください。AI が影響調査の結果を記入します。
+    validations:
+      required: false

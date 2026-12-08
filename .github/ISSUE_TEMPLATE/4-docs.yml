@@ -1,0 +1,27 @@
+name: "docs（ドキュメント）"
+description: "ドキュメントを追加・修正したい"
+title: "[docs] "
+labels: ["docs"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        やりたいことを箇条書きで書いてください。雑なイメージで構いません。影響調査などの詳細化は、このあと AI が行います。
+        認証情報や内部情報は書かないでください。脆弱性は Issue ではなく、SECURITY.md の窓口から報告してください。
+  - type: textarea
+    id: idea
+    attributes:
+      label: やりたいこと
+      description: "どのドキュメントに何を書きたいか、何を直したいか"
+      placeholder: |
+        - 〜の手順を追記したい
+        - 〜の説明が古い
+    validations:
+      required: true
+  - type: textarea
+    id: refinement
+    attributes:
+      label: 詳細化（AI が記入）
+      description: 起票時は空欄のままにしてください。AI が影響調査の結果を記入します。
+    validations:
+      required: false

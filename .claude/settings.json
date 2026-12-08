@@ -42,7 +42,9 @@
       "Bash(bash)",
       "Bash(zsh)",
       "Bash(sh -s *)",
-      "Bash(bash -s *)"
+      "Bash(bash -s *)",
+      "Bash(gh issue delete *)",
+      "Bash(gh issue transfer *)"
     ],
     "allow": [
       "Bash(git add *)",
@@ -55,7 +57,11 @@
       "Bash(gh pr create *)",
       "Bash(gh pr edit *)",
       "Bash(gh pr view *)",
-      "Bash(gh pr checks *)"
+      "Bash(gh pr checks *)",
+      "Bash(gh issue view *)",
+      "Bash(gh issue list)",
+      "Bash(gh issue list *)",
+      "Bash(gh issue edit *)"
     ],
     "ask": [
       "Bash(curl *)",
