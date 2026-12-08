@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # ai-dso pre-commit hook
+#   0. base-sec（全プロジェクト共通のセキュリティ基準）の変更に、変更履歴での承認の記入があるかの検証
 #   1. シークレットの検出（gitleaks があれば gitleaks、なければ簡易パターン）
 #   2. ステージ内容がセキュリティレビュー済みかの検証
 #
@@ -9,6 +10,20 @@ set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 # shellcheck source=../scripts/security-review/lib.sh
 . scripts/security-review/lib.sh
+
+# --- 0. base-sec の変更承認（緊急時のスキップ対象外） -----------------------
+if aidso_base_sec_changed && ! aidso_base_sec_approved; then
+  cat >&2 <<EOF
+[ai-dso] コミットを中止しました: ${AIDSO_BASE_SEC_DIR}/（全プロジェクト共通のセキュリティ基準）の変更に承認の記入がありません。
+
+  base-sec の変更にはプロジェクト責任者の承認が必要です。承認を得たうえで、変更したドキュメント最下部の
+  「変更履歴」表に、今回の変更の行（日付・変更者・承認者・変更内容）を変更者自身が記入し、再ステージしてください。
+  ※ ファイルの削除や Markdown 以外のファイルの変更は ${AIDSO_BASE_SEC_DIR}/README.md の変更履歴に記入します。
+
+EOF
+  scripts/security-review/base-sec-status.sh >&2 || true
+  exit 1
+fi
 
 # --- 緊急時のスキップ（理由を必須とし、ログに残す） -------------------------
 if [ -n "${AIDSO_SKIP_SECURITY_REVIEW:-}" ]; then

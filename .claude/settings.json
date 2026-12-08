@@ -11,6 +11,17 @@
             "statusMessage": "セキュリティレビュー状況を確認中..."
           }
         ]
+      },
+      {
+        "matcher": "Write|Edit|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR\"/.claude/hooks/require-security-review.sh",
+            "onFailure": "block",
+            "statusMessage": "セキュリティレビュー記録の保護を確認中..."
+          }
+        ]
       }
     ]
   }

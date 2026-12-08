@@ -2,6 +2,14 @@
 
 このリポジトリで作業する AI エージェント向けの共通ルールです。
 
+## セキュリティ方針
+
+- 要件定義・設計・実装・レビューのすべての工程は、[ai-dso/methods/security/policy.md](ai-dso/methods/security/policy.md) のセキュリティ方針に基づいて進めること。
+- 要件定義・設計ではASVS、実装・レビューではOWASP Top10とIPA「安全なウェブサイトの作り方」、CI/CDではDevSecOpsGuidelineとCI/CD Top10、AIエージェントが関わる箇所ではLLM Top10を観点として用いる。各標準の具体的な内容は [ai-dso/methods/security/standards/](ai-dso/methods/security/standards/README.md) を参照。
+- コミット前セキュリティレビューのチェック観点もこの方針に基づく（詳細は下記）。
+- PR では [セキュリティ CI](ai-dso/methods/security/ci/security-ci.md) が同じ確認を行う。CI が失敗している PR はマージしないこと。ワークフローを変更するときは、同ドキュメントの「CI 自体の安全設計」に従うこと。
+- `scripts/security-review/`・`.githooks/`・`.claude/hooks/` を変更したら、`tests/security-review/run-tests.sh` を実行して仕組みが壊れていないことを確認すること。
+
 ## ドキュメント（README.md）の書き方
 
 - README.md は、そのディレクトリの**全体像を把握するためのファイル**とする。
@@ -16,4 +24,6 @@
 - レビュー後にステージ内容を変更した場合は、再レビューすること。
 - Critical / High の指摘がある場合は合格にしない。判断に迷う場合は人間に確認する。
 - `--no-verify`、`AIDSO_SKIP_SECURITY_REVIEW` などでレビューや hooks を回避しないこと。
+- `docs/security/base-sec/`（全プロジェクト共通のセキュリティ基準）の変更には、プロジェクト責任者の承認が必要。承認は、変更したドキュメント最下部の「変更履歴」表に、変更者本人が日付・変更者・承認者・変更内容を記入して示す。
+- AI エージェントは変更履歴の変更者・承認者を記入・変更・削除しないこと（推測・代筆も禁止。シェルコマンド経由での書き換えも含む）。base-sec を変更したら、日付・変更内容だけを入れて変更者・承認者を空欄にした行を用意し、ユーザーに承認の有無を確認して記入を依頼すること。
 - 仕組みの詳細: [ai-dso/methods/security/git/pre-commit-review.md](ai-dso/methods/security/git/pre-commit-review.md)
