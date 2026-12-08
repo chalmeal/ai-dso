@@ -16,8 +16,9 @@ block() {
 cd "${CLAUDE_PROJECT_DIR:-$(dirname "$0")/../..}" 2>/dev/null \
   || block "[ai-dso] プロジェクトのディレクトリに移動できず、プロンプトを検査できなかったため送信を止めました。"
 # shellcheck source=../../scripts/security-review/lib.sh
-. scripts/security-review/lib.sh 2>/dev/null && [ -n "${AIDSO_SECRET_PATTERNS:-}" ] \
-  || block "[ai-dso] 検出パターンを読み込めず、プロンプトを検査できなかったため送信を止めました。"
+if ! . scripts/security-review/lib.sh 2>/dev/null || [ -z "${AIDSO_SECRET_PATTERNS:-}" ]; then
+  block "[ai-dso] 検出パターンを読み込めず、プロンプトを検査できなかったため送信を止めました。"
+fi
 
 prompt="$(jq -er '.prompt' 2>/dev/null)" \
   || block "[ai-dso] プロンプトを検査できなかったため送信を止めました（jq がインストールされているか確認してください）。"
