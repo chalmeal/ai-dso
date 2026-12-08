@@ -104,6 +104,7 @@
 - 計画との差分: 権限設定のドキュメント（`ai-dso/methods/security/agent/claude-code.md`）にも、Issue の許可・拒否の理由を追記した。`.claude/settings.json` の変更に伴い `tests/security-review/run-tests.sh` を実行し、すべて成功（OK=81 NG=0）
 - Dependabot の PR に `chore` ラベルを付けるよう `.github/dependabot.yml` を変更した（既定の `dependencies`・`github_actions` も維持）
 - ブランチ名・PR と Issue の紐付けを CI で確認する仕組みは不要と判断した
+- Issue テンプレートを Issue Forms（`.yml`）から Markdown（`.md`）に変更した。本文を「人の起票」と「AIによる詳細化」（対象・対応方針・影響範囲・セキュリティ上の観点・未確定事項・完了条件）の2つの節に分け、workflow.md の詳細化の項目もこれに合わせた
 - 残った課題: なし
 
 ## 計画の変更履歴
@@ -111,3 +112,4 @@
 | 日付 | 変更内容 | 承認 |
 | --- | --- | --- |
 | 2026-12-08 | Dependabot の PR に chore ラベルを付ける対応を追加。ブランチ名・Issue 紐付けの CI 確認は行わないことにした | mizusawa |
+| 2026-12-08 | Issue テンプレートを Markdown 形式にし、本文を「人の起票」「AIによる詳細化」に分けた | mizusawa |
