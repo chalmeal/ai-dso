@@ -1,0 +1,10 @@
+[
+  { "name": "feat", "color": "1d76db", "description": "新しい機能の追加" },
+  { "name": "fix", "color": "5319e7", "description": "不具合ではない既存機能の修正・改善" },
+  { "name": "bug", "color": "d73a4a", "description": "期待どおりに動かない不具合の修正" },
+  { "name": "docs", "color": "0075ca", "description": "ドキュメントの追加・修正" },
+  { "name": "chore", "color": "c5def5", "description": "機能に影響しない作業（設定、依存の更新、CI など）" },
+  { "name": "hotfix", "color": "b60205", "description": "本番で起きている問題への緊急対応" },
+  { "name": "dependencies", "color": "0366d6", "description": "依存関係の更新（Dependabot）" },
+  { "name": "github_actions", "color": "000000", "description": "GitHub Actions の更新（Dependabot）" }
+]

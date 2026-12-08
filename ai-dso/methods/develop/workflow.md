@@ -32,6 +32,7 @@ flowchart LR
 | `chore` | 機能に影響しない作業（設定、依存の更新、CI、リファクタリングなど） | `chore/22-update-node` |
 | `hotfix` | 本番で起きている問題への緊急対応 | `hotfix/25-payment-timeout` |
 
+- ラベルは [.github/labels.json](../../../.github/labels.json) に定義し、`scripts/setup-labels.sh` で GitHub に作成する。テンプレート・クローンから新しいリポジトリを作成したときは1回実行する（GitHub はラベルを引き継がない。`scripts/setup.sh` は、ラベルが足りなければ実行を案内する）。
 - ブランチ名は `<種別>/<Issue番号>-<説明>` とする。説明は英小文字のハイフン区切りで短く書く。
 - 対応する Issue がない場合は、番号を省いて `<種別>/<説明>` とする。
 - Dependabot など、ツールが自動で作るブランチは対象外とする。Dependabot の PR には `chore` ラベルを付ける（[.github/dependabot.yml](../../../.github/dependabot.yml)）。
