@@ -37,6 +37,79 @@ aidso_is_reviewed() {
   [ -f "$(aidso_review_dir)/${tree}.md" ]
 }
 
+# 全プロジェクト共通のセキュリティ基準（変更にはプロジェクト責任者の承認が必要）
+# 承認は、変更したドキュメント最下部の「変更履歴」表に、変更者自身が
+# 「日付・変更者・承認者・変更内容」をすべて記入した行を追加することで示す。
+AIDSO_BASE_SEC_DIR="docs/security/base-sec"
+
+# ステージ済み内容に base-sec の変更（追加・変更・削除・移動）が含まれれば 0 を返す
+aidso_base_sec_changed() {
+  [ -n "$(git diff --cached --name-only --no-renames -- "$AIDSO_BASE_SEC_DIR")" ]
+}
+
+# 標準入力の Markdown から「変更履歴」セクションの表のデータ行を
+# 「日付<TAB>変更者<TAB>承認者<TAB>変更内容」の形式で出力する
+aidso_history_rows() {
+  awk '
+    function trim(s) { gsub(/^[ \t]+|[ \t]+$/, "", s); return s }
+    /^#+[ \t]*変更履歴[ \t]*$/ { in_sec = 1; next }
+    /^#/ { in_sec = 0 }
+    in_sec && /^[ \t]*\|/ {
+      line = $0
+      sub(/^[ \t]*\|/, "", line); sub(/\|[ \t]*$/, "", line)
+      if (split(line, c, "|") != 4) next
+      for (i = 1; i <= 4; i++) c[i] = trim(c[i])
+      if (c[2] == "変更者" && c[3] == "承認者") next
+      if (c[1] ~ /^:?-+:?$/) next
+      printf "%s\t%s\t%s\t%s\n", c[1], c[2], c[3], c[4]
+    }'
+}
+
+# 変更者または承認者が記入済みの変更履歴の行（並べ替え済み）。AI による記入・改変の検知に使う
+aidso_filled_history_rows() {
+  aidso_history_rows | awk -F'\t' '$2 != "" || $3 != ""' | LC_ALL=C sort
+}
+
+# base-sec の変更に対して変更履歴の記入が必要なファイルを出力する
+# （削除や Markdown 以外のファイルの変更は base-sec/README.md に記入する）
+aidso_base_sec_required_docs() {
+  local status path
+  git diff --cached --name-status --no-renames -- "$AIDSO_BASE_SEC_DIR" |
+    while IFS=$'\t' read -r status path; do
+      if [ "$status" != D ] && [ "${path##*.}" = md ]; then
+        printf '%s\n' "$path"
+      else
+        printf '%s\n' "$AIDSO_BASE_SEC_DIR/README.md"
+      fi
+    done | LC_ALL=C sort -u
+}
+
+# ファイルの変更履歴のうち、今回（HEAD からステージまでに）追加・更新された記入済みの行を出力する
+# 記入済み = 日付（YYYY-MM-DD）・変更者・承認者・変更内容がすべて入力されている
+aidso_base_sec_new_entries() {
+  local path="$1"
+  LC_ALL=C comm -13 \
+    <(git show "HEAD:$path" 2>/dev/null | aidso_history_rows | LC_ALL=C sort -u) \
+    <(git show ":$path" 2>/dev/null | aidso_history_rows | LC_ALL=C sort -u) |
+    awk -F'\t' '$1 ~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$/ && $2 != "" && $3 != "" && $4 != ""'
+}
+
+# base-sec の変更が承認済み（記入が必要な全ファイルに、記入済みの変更履歴が追加されている）なら 0 を返す
+aidso_base_sec_approved() {
+  local path
+  while IFS= read -r path; do
+    [ -n "$(aidso_base_sec_new_entries "$path")" ] || return 1
+  done < <(aidso_base_sec_required_docs)
+}
+
+# 今回の変更履歴に記入された承認者（重複なし、カンマ区切り）
+aidso_base_sec_approvers() {
+  local path
+  aidso_base_sec_required_docs | while IFS= read -r path; do
+    aidso_base_sec_new_entries "$path"
+  done | cut -f3 | awk '!seen[$0]++' | paste -sd, - | sed 's/,/, /g'
+}
+
 # ステージ済み差分（レビュー対象）
 aidso_staged_diff() {
   git diff --cached --no-color --no-ext-diff "$@"

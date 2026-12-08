@@ -7,4 +7,6 @@
 
 | パス | 説明 |
 | --- | --- |
+| [policy.md](policy.md) | セキュリティ方針：参照する標準・ガイドラインの要点、基本方針、開発ライフサイクルとの対応 |
+| [standards/](standards/README.md) | 参照する外部標準（OWASP各種、IPA）ごとの具体的内容とai-dsoでの活用方針 |
 | [git/](git/README.md) | Git へのコミット時に適用するセキュリティ制御 |

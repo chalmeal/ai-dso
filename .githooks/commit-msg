@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # ai-dso commit-msg hook
 # コミットメッセージにセキュリティレビューのトレーラーを付与し、追跡可能にする。
-#   Security-Review: <tree-hash>   … レビュー済み
-#   Security-Review: skipped       … AIDSO_SKIP_SECURITY_REVIEW でスキップ
+#   Security-Review: <tree-hash>      … レビュー済み
+#   Security-Review: skipped          … AIDSO_SKIP_SECURITY_REVIEW でスキップ
+#   Base-Sec-Approved-By: <承認者>    … base-sec の変更履歴に記入された承認者
 #   （HEADから内容の変更がない場合は付与しない）
 set -euo pipefail
 
@@ -22,3 +23,8 @@ fi
 
 git interpret-trailers --in-place --if-exists replace \
   --trailer "Security-Review: ${value}" "$msg_file"
+
+if aidso_base_sec_changed && aidso_base_sec_approved; then
+  git interpret-trailers --in-place --if-exists replace \
+    --trailer "Base-Sec-Approved-By: $(aidso_base_sec_approvers)" "$msg_file"
+fi
