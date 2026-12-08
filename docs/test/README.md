@@ -8,5 +8,5 @@ CI で自動実行するテストの結果は CI に残し、ここには人が�
 | パス | 説明 |
 | --- | --- |
 | [strategy.md](strategy.md) | テスト方針（テストの種類ごとの実施方法・記録先、役割分担） |
-| [acceptance/](acceptance/README.md) | システムテスト・受入テストの仕様書と実施結果 |
+| [acceptance/](acceptance/README.md) | システムテスト・受入テストの仕様書と実施シート（手順と結果を同じ行に記録） |
 | [security/](security/README.md) | 脆弱性テストの仕様書と結果 |
