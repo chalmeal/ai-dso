@@ -29,7 +29,7 @@ if aidso_base_sec_changed && ! aidso_base_sec_approved; then
   （日付・変更者・承認者・変更内容）を記入して再ステージし、再度レビューしてください。
 
 EOF
-  scripts/security-review/base-sec-status.sh >&2
+  scripts/security-review/base-sec-status.sh >&2 || true
   exit 1
 fi
 

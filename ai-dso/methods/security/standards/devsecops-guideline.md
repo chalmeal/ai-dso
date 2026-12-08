@@ -55,6 +55,7 @@ Processは次の7段階に分かれます（Plan/Codeではなく、この7段�
 
 ## ai-dso での位置づけ
 
-- Developの一部（pre-commit層でのシークレット検出、コミット前のセキュアコードレビュー）は [コミット前セキュリティレビュー](../git/pre-commit-review.md) として実装済み。ただし現状は簡易パターン＋`gitleaks`（任意導入）によるローカル検出のみで、CIでの全履歴スキャンやpush保護などサーバ側の層は未整備。
-- Build／Test段階（SAST/SCA/IaCスキャン/DAST等のCI/CD組み込み）、Release/Deploy/Operate段階、Governance（ASPM・成熟度管理）は本リポジトリでは今後の整備課題とする。
-- 本リポジトリ自体がGitHub Actions等のCI/CDパイプラインを持つ場合は、上記の「CI/CDパイプラインセキュリティ」の各項目（SHA固定、最小権限、フォークPR保護）を設計時に満たすこと。
+- Developの一部（pre-commit層でのシークレット検出、コミット前のセキュアコードレビュー）は [コミット前セキュリティレビュー](../git/pre-commit-review.md) として実装済み。
+- サーバ側の層として、[セキュリティ CI](../ci/security-ci.md) で PR ごとのシークレットスキャンと週1回の全履歴スキャン、手元の hooks の回避検出、ShellCheck、ワークフロー解析（actionlint・zizmor）を実装済み。ワークフローは上記の「CI/CDパイプラインセキュリティ」の各項目（SHA固定、最小権限、フォークPR保護、Dependabotの待機期間）を満たす。
+- push保護（GitHub の Secret scanning）、ブランチ保護、CODEOWNERS は GitHub の設定で行う。
+- Build／Test段階のアプリケーション向けの対策（SAST/SCA/IaCスキャン/DAST等）、Release/Deploy/Operate段階、Governance（ASPM・成熟度管理）は、`apps/`・`infra/` の整備に合わせて導入する。

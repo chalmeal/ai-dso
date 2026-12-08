@@ -56,4 +56,5 @@ ai-dso がセキュリティ対策の根拠とする標準・ガイドライン�
 ## 本リポジトリでの実装状況
 
 - コミット前セキュリティレビュー（実装・レビュー段階）: [git/pre-commit-review.md](git/pre-commit-review.md)
-- CI/CDパイプラインの具体的なセキュリティ設定、ASVSレベルに基づく受け入れ基準などは今後整備予定。
+- セキュリティ CI（シークレットスキャン、レビュー実施確認、base-sec 承認確認、ShellCheck、回帰テスト、ワークフロー解析）: [ci/security-ci.md](ci/security-ci.md)
+- SAST・SCA・IaC スキャンなどアプリケーション・インフラ向けの CI、ASVSレベルに基づく受け入れ基準などは、`apps/`・`infra/` の整備に合わせて導入予定。

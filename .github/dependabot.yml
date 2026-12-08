@@ -1,0 +1,12 @@
+# ai-dso: GitHub Actions のコミット SHA 固定を Dependabot で更新する
+# 公開直後の版には侵害の発覚が遅れるリスクがあるため、7日間の待機期間を設ける（DevSecOpsGuideline: Cooldown）
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: ci

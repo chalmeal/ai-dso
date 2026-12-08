@@ -55,18 +55,19 @@ case "$file_path" in
 esac
 
 # git commit を含むコマンドのみ対象（git -C <dir> commit なども含む）
-if ! printf '%s' "$cmd" | grep -Eq '(^|[^[:alnum:]_./-])git([[:space:]]+-[[:alpha:]][^[:space:]]*([[:space:]]+[^-[:space:]][^[:space:]]*)?)*[[:space:]]+commit([[:space:]]|$)'; then
+# grep -q にはパイプでなくヒアストリングで渡す（pipefail 下で前段が SIGPIPE になり「不一致」と誤判定されるのを防ぐ）
+if ! grep -Eq '(^|[^[:alnum:]_./-])git([[:space:]]+-[[:alpha:]][^[:space:]]*([[:space:]]+[^-[:space:]][^[:space:]]*)?)*[[:space:]]+commit([[:space:]]|$)' <<< "$cmd"; then
   exit 0
 fi
 
 # フラグ判定はクォート内（コミットメッセージ等）を除いて行う
 flags="$(printf '%s' "$cmd" | sed -E "s/\"[^\"]*\"//g; s/'[^']*'//g")"
 
-if printf '%s' "$flags" | grep -Eq -- '--no-verify|(^|[[:space:]])-[[:alpha:]]*n[[:alpha:]]*([[:space:]]|$)|AIDSO_SKIP_SECURITY_REVIEW'; then
+if grep -Eq -- '--no-verify|(^|[[:space:]])-[[:alpha:]]*n[[:alpha:]]*([[:space:]]|$)|AIDSO_SKIP_SECURITY_REVIEW' <<< "$flags"; then
   deny "[ai-dso] git hooks を回避するコミット（--no-verify / -n / AIDSO_SKIP_SECURITY_REVIEW）は禁止されています。スキップが必要な場合は人間が判断して実行してください。"
 fi
 
-if printf '%s' "$flags" | grep -Eq -- '(^|[[:space:]])(-[[:alpha:]]*a[[:alpha:]]*|--all)([[:space:]]|$)'; then
+if grep -Eq -- '(^|[[:space:]])(-[[:alpha:]]*a[[:alpha:]]*|--all)([[:space:]]|$)' <<< "$flags"; then
   deny "[ai-dso] git commit -a は使わず、git add で対象を明示的にステージしてから /pre-commit-security-review を実行し、その後コミットしてください。"
 fi
 
