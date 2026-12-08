@@ -18,7 +18,7 @@ ai-dso は、AIエージェントを開発プロセスの中心的な担い手�
 | [ai-dso/](ai-dso/README.md) | 開発手法のドキュメント |
 | [apps/](apps/README.md) | 手法を適用するアプリケーション |
 | [infra/](infra/README.md) | インフラ定義（IaC） |
-| [docs/](docs/README.md) | 補足ドキュメント |
+| [docs/](docs/README.md) | 補足ドキュメント（計画と意思決定の記録、セキュリティ基準） |
 | [scripts/](scripts/) | セットアップ・セキュリティレビュー用スクリプト（`setup.sh` でクローン後の初期設定） |
 | [tests/](tests/README.md) | リポジトリの仕組み（セキュリティレビュー等）のテスト |
 | [.githooks/](.githooks/) | git hooks（コミット前のシークレット検出・セキュリティレビュー検証） |

@@ -6,4 +6,5 @@
 
 | パス | 説明 |
 | --- | --- |
-| [security/](security/README.md) | プロジェクトに適用する具体的なセキュリティ基準（全プロジェクト共通の base-sec、プロジェクトごとの pj-sec） |
+| [plan/](plan/README.md) | 設計・実装の計画と、その中で行った意思決定（ADR）の記録 |
+| [security/](security/README.md) | プロジェクトに適用する具体的なセキュリティ基準（全プロジェクト共通の base-sec、本プロジェクト固有の pj-sec） |
