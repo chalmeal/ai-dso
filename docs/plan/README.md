@@ -4,7 +4,8 @@
 計画を立て、承認を得て、実施した内容を記録する手順は [AI駆動ハーネス](../../ai-dso/methods/develop/harness.md)、
 ADR の書き方は [ADR](../../ai-dso/methods/develop/adr.md) を参照してください。
 
-- 1つの対応につき1ファイルを作る。ファイル名は `YYYY-MM-DD-<内容を表す英小文字のハイフン区切り>.md`（日付は作成日）。
+- 計画はブランチごとのディレクトリにまとめる。ディレクトリ名は `YYYYMMDD_<ブランチ名>`（日付はそのブランチで最初の計画を作った日。ブランチ名の `/` は `-` に置き換える。例: `20261208_feat-apps-template`）。
+- 1つの対応につき1ファイルを作る。1つのブランチで複数の計画を作ってよい。ファイル名は `<3桁の連番>-<内容を表す英小文字のハイフン区切り>.md`（連番はディレクトリごとに `001` から。例: `001-apps-template.md`）。
 - ADR は計画ファイルの中に書く。番号はリポジトリ全体の通し番号とし、下の一覧に記載する。
 - 計画を追加したとき、状態が変わったとき、ADR を追加・廃止したときは、下の一覧を更新する。
 
@@ -13,10 +14,12 @@ ADR の書き方は [ADR](../../ai-dso/methods/develop/adr.md) を参照して�
 | パス | 説明 |
 | --- | --- |
 | [_template.md](_template.md) | 計画のひな形 |
+| `YYYYMMDD_<ブランチ名>/` | ブランチごとの計画（一覧は下の「計画の一覧」） |
 
 ## 計画の一覧
 
 | 計画 | 状態 | 概要 | ADR |
 | --- | --- | --- | --- |
-| [2026-12-08-develop-harness.md](2026-12-08-develop-harness.md) | 完了 | develop 手法の整備（AI駆動ハーネスと必須範囲の定義） | ADR-001〜005 |
-| [2026-12-08-dev-workflow.md](2026-12-08-dev-workflow.md) | 完了 | 開発フロー（起案 → 詳細化 → 対応 → レビュー）とブランチ種別の整備 | ADR-006〜008 |
+| [20261208_chore-dev-workflow/001-develop-harness.md](20261208_chore-dev-workflow/001-develop-harness.md) | 完了 | develop 手法の整備（AI駆動ハーネスと必須範囲の定義） | ADR-001〜005 |
+| [20261208_chore-dev-workflow/002-dev-workflow.md](20261208_chore-dev-workflow/002-dev-workflow.md) | 完了 | 開発フロー（起案 → 詳細化 → 対応 → レビュー）とブランチ種別の整備 | ADR-006〜008 |
+| [20261208_feat-apps-template/001-plan-directory-layout.md](20261208_feat-apps-template/001-plan-directory-layout.md) | 完了 | 計画ファイルをブランチごとのディレクトリにまとめる | ADR-009 |

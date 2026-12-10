@@ -2,7 +2,7 @@
 
 後から「なぜこうなっているのか」を確認できるように、重要な決定を ADR（Architecture Decision Record）として残します。
 ADR は独立したファイルにせず、決定に至った計画ファイル（[docs/plan/](../../../docs/plan/README.md)）の「決定事項（ADR）」節に書きます
-（[ADR-002](../../../docs/plan/2026-12-08-develop-harness.md#adr-002-adr-は独立したディレクトリにせず計画ファイルの中に書く)）。
+（[ADR-002](../../../docs/plan/20261208_chore-dev-workflow/001-develop-harness.md#adr-002-adr-は独立したディレクトリにせず計画ファイルの中に書く)）。
 
 ## ADR にする決定
 
