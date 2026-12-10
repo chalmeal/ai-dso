@@ -6,12 +6,17 @@ import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "./generated/prisma/client.js";
 import type { DatabasePing } from "./routes/health.js";
 
-export function createPrismaClient(databaseUrl: string): PrismaClient {
+export function createPrismaClient(databaseUrl: string) {
   const adapter = new PrismaPg({ connectionString: databaseUrl });
-  return new PrismaClient({ adapter });
+  // アイコンの画像（最大 1MB）は、既定では読まない。読むときは omit: { avatarImage: false } を指定する（ADR-023）
+  return new PrismaClient({ adapter, omit: { user: { avatarImage: true } } });
 }
 
-export function createDatabasePing(prisma: PrismaClient): DatabasePing {
+export type Db = ReturnType<typeof createPrismaClient>;
+/** トランザクションの中で使うクライアント */
+export type Tx = Parameters<Parameters<Db["$transaction"]>[0]>[0];
+
+export function createDatabasePing(prisma: Pick<Db, "$queryRaw">): DatabasePing {
   return async () => {
     await prisma.$queryRaw`SELECT 1`;
   };

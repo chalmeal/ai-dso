@@ -6,6 +6,15 @@ describe("parseConfig", () => {
     const config = parseConfig({ BACKEND_URL: "http://localhost:8787" });
     expect(config.BACKEND_URL).toBe("http://localhost:8787");
     expect(config.LOG_LEVEL).toBe("info");
+    expect(config.APP_NAME).toBe("ai-dso テンプレート");
+    expect(config.TRUSTED_PROXY_COUNT).toBe(0);
+  });
+
+  it("TRUSTED_PROXY_COUNT は 0〜10 の整数だけを受け付ける", () => {
+    const base = { BACKEND_URL: "http://localhost:8787" };
+    expect(parseConfig({ ...base, TRUSTED_PROXY_COUNT: "1" }).TRUSTED_PROXY_COUNT).toBe(1);
+    expect(() => parseConfig({ ...base, TRUSTED_PROXY_COUNT: "-1" })).toThrow(ConfigError);
+    expect(() => parseConfig({ ...base, TRUSTED_PROXY_COUNT: "abc" })).toThrow(ConfigError);
   });
 
   it("BACKEND_URL がなければエラーにする", () => {

@@ -32,3 +32,78 @@ export async function fetchBackendHealth({
     return "unavailable";
   }
 }
+
+/** backend の共通エラー形式（docs/spec/api/errors.md） */
+const errorSchema = z.object({
+  error: z.object({
+    code: z.string(),
+    message: z.string(),
+    details: z.array(z.unknown()),
+  }),
+});
+
+export type BackendResult<T> =
+  | { ok: true; status: number; data: T }
+  | {
+      ok: false;
+      status: number;
+      /** backend のエラーコード。通信の失敗・想定外の応答は NETWORK_ERROR */
+      code: string;
+      details: unknown[];
+    };
+
+export interface BackendRequest<T> {
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+  body?: unknown;
+  /** セッショントークン（Authorization: Bearer で渡す） */
+  sessionToken?: string | undefined;
+  /** 成功のときのボディの形。204 などボディがないときは省略する */
+  schema?: z.ZodType<T>;
+  /** 利用者の IP アドレスと User-Agent（backend の監査ログ・回数制限に使う） */
+  client?: { ipAddress: string | null; userAgent: string | null };
+}
+
+/**
+ * backend の API を呼ぶ。例外は投げず、結果を返す。
+ * トークンなどの値はログに出さない（呼び出し元でもエラーコードだけを扱う）。
+ */
+export async function callBackend<T = undefined>(
+  options: BackendClientOptions,
+  path: string,
+  request: BackendRequest<T> = {},
+): Promise<BackendResult<T>> {
+  const { baseUrl, fetch: fetchImpl = fetch, timeoutMs = 10_000, onError } = options;
+  const headers: Record<string, string> = { Accept: "application/json" };
+  if (request.body !== undefined) headers["Content-Type"] = "application/json";
+  if (request.sessionToken) headers.Authorization = `Bearer ${request.sessionToken}`;
+  if (request.client?.ipAddress) headers["X-Client-IP"] = request.client.ipAddress;
+  if (request.client?.userAgent) headers["X-Client-User-Agent"] = request.client.userAgent;
+
+  try {
+    const res = await fetchImpl(new URL(path, baseUrl), {
+      method: request.method ?? "GET",
+      headers,
+      body: request.body !== undefined ? JSON.stringify(request.body) : null,
+      cache: "no-store",
+      redirect: "error",
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    if (res.ok) {
+      if (!request.schema) return { ok: true, status: res.status, data: undefined as T };
+      return { ok: true, status: res.status, data: request.schema.parse(await res.json()) };
+    }
+    const parsed = errorSchema.safeParse(await res.json().catch(() => null));
+    if (!parsed.success) {
+      return { ok: false, status: res.status, code: "NETWORK_ERROR", details: [] };
+    }
+    return {
+      ok: false,
+      status: res.status,
+      code: parsed.data.error.code,
+      details: parsed.data.error.details,
+    };
+  } catch (error) {
+    onError?.(error);
+    return { ok: false, status: 0, code: "NETWORK_ERROR", details: [] };
+  }
+}

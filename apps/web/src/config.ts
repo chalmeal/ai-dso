@@ -9,6 +9,12 @@ export type LogLevel = (typeof logLevels)[number];
 const schema = z.object({
   BACKEND_URL: z.url({ protocol: /^https?$/ }),
   LOG_LEVEL: z.enum(logLevels).default("info"),
+  // 画面のトップバー・タイトルに表示するアプリ名
+  APP_NAME: z.string().trim().min(1).max(50).default("ai-dso テンプレート"),
+  // web の前段にある、X-Forwarded-For に接続元を追加するリバースプロキシ（ロードバランサーなど）の数。
+  // クライアントの IP アドレスは X-Forwarded-For の右からこの数番目を使う。0 は前段がない（開発環境）とき。
+  // 0 のとき、利用者が自分で X-Forwarded-For を送ると IP アドレスを偽れるため、本番では実際の数を設定する
+  TRUSTED_PROXY_COUNT: z.coerce.number().int().min(0).max(10).default(0),
 });
 
 export type Config = z.infer<typeof schema>;

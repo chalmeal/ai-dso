@@ -7,4 +7,4 @@
 
 | ファイル | 対象機能 | 対象要件 | 状態 |
 | --- | --- | --- | --- |
-| （なし） | | まだファイルがありません | |
+| [authentication.md](authentication.md) | [認証](../../../spec/feature/authentication.md) | FR-AUTH-01〜13、NFR-SEC-01〜08（認証に関わるもの） | 作成中 |

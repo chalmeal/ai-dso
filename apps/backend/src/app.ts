@@ -1,36 +1,63 @@
 // Hono アプリの組み立て。起動処理（index.ts）と分け、テストから app.request() で呼べるようにする。
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
 import { HTTPException } from "hono/http-exception";
 import { secureHeaders } from "hono/secure-headers";
-import type { Config } from "./config.js";
+import type { AppDependencies, AppEnv } from "./context.js";
 import { AppError, codeFromStatus, errorBody, errorStatus } from "./errors.js";
-import { serializeError, type Logger } from "./logger.js";
+import { serializeError } from "./logger.js";
+import { clientInfo } from "./middleware/client-info.js";
 import { requestLogger } from "./middleware/request-logger.js";
-import { healthRoute, type DatabasePing } from "./routes/health.js";
+import { healthRoute } from "./routes/health.js";
+import { meRoute } from "./routes/me.js";
+import { mfaCodesRoute, mfaVerificationsRoute } from "./routes/mfa.js";
+import {
+  invitationAcceptancesRoute,
+  passwordResetRequestsRoute,
+  passwordResetsRoute,
+} from "./routes/passwords.js";
+import { publicSettingsRoute } from "./routes/public-settings.js";
+import { sessionsRoute } from "./routes/sessions.js";
 
-export interface AppDependencies {
-  config: Pick<Config, "CORS_ALLOWED_ORIGINS">;
-  logger: Logger;
-  ping: DatabasePing;
-}
+/** JSON のボディの上限（アイコンのアップロードは、そのルートで別に上限を決める） */
+const JSON_BODY_LIMIT_BYTES = 64 * 1024;
 
-export function createApp({ config, logger, ping }: AppDependencies) {
-  const app = new Hono();
+export function createApp(deps: AppDependencies) {
+  const { config, logger } = deps;
+  const app = new Hono<AppEnv>();
 
   app.use(requestLogger(logger));
   app.use(secureHeaders());
   // 許可リストにないオリジンには CORS のヘッダーを返さない（既定は許可なし。OWASP Top10 A01）
   const allowedOrigins = new Set(config.CORS_ALLOWED_ORIGINS);
   app.use(cors({ origin: (origin) => (allowedOrigins.has(origin) ? origin : null) }));
+  app.use(clientInfo(config.TRUST_CLIENT_IP_HEADER));
+  app.use(
+    bodyLimit({
+      maxSize: JSON_BODY_LIMIT_BYTES,
+      onError: () => {
+        throw new AppError("PAYLOAD_TOO_LARGE");
+      },
+    }),
+  );
 
-  app.route("/health", healthRoute(ping, logger));
+  app.route("/health", healthRoute(deps.ping, logger));
+  app.route("/public-settings", publicSettingsRoute(deps));
+  app.route("/sessions", sessionsRoute(deps));
+  app.route("/mfa-verifications", mfaVerificationsRoute(deps));
+  app.route("/mfa-codes", mfaCodesRoute(deps));
+  app.route("/password-reset-requests", passwordResetRequestsRoute(deps));
+  app.route("/password-resets", passwordResetsRoute(deps));
+  app.route("/invitation-acceptances", invitationAcceptancesRoute(deps));
+  app.route("/me", meRoute(deps));
 
   app.notFound((c) => c.json(errorBody("NOT_FOUND"), errorStatus.NOT_FOUND));
 
   // 未処理の例外は共通形式の 500 にする。詳細はログにだけ出す（ASVS V16、OWASP Top10 A10）
   app.onError((error, c) => {
     if (error instanceof AppError) {
+      for (const [name, value] of Object.entries(error.headers)) c.header(name, value);
       return c.json(errorBody(error.code, error.message, error.details), error.status);
     }
     if (error instanceof HTTPException && error.status < 500) {

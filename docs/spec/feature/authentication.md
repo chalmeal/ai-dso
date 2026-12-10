@@ -134,16 +134,21 @@ sequenceDiagram
     actor user as 招待されたユーザー
     participant screen as 画面（web）
     participant api as API（backend）
-    user->>screen: 招待メールのリンクを開き、パスワードを入力する
-    screen->>api: POST /invitation-acceptances（トークンとパスワード）
-    alt トークンが使える
+    user->>screen: 招待メールのリンクを開き、メールアドレスとパスワードを入力する
+    screen->>api: POST /invitation-acceptances（トークン・メールアドレス・パスワード）
+    alt トークンが使え、メールアドレスが一致する
         api-->>screen: 200（パスワードを設定し、状態を active にする）
         screen-->>user: ログイン画面を表示する
     else トークンが期限切れ・使用済み・不正
-        api-->>screen: 400
+        api-->>screen: 400（TOKEN_INVALID）
         screen-->>user: 管理者に招待の再送を依頼するよう表示する
+    else メールアドレスが招待されたものと違う
+        api-->>screen: 400（VALIDATION_ERROR）
+        screen-->>user: 招待されたメールアドレスの入力を求める（入力し直せる）
     end
 ```
+
+- 招待されたユーザーのメールアドレスも入力させ、照合する。リンク（トークン）を知っているだけでは設定できないようにするため。照合は大文字・小文字と前後の空白を区別しない。違っていてもトークンは使用済みにせず、入力し直せる。何度も試すことは、IP アドレスごとの回数制限（15 分に 20 回）で抑える。
 
 - パスワードを設定したあと、自動ではログインさせない。ログイン画面から、パスワードと（必要なら）確認コードでログインさせる。
 

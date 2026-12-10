@@ -23,7 +23,8 @@ export default defineConfig([
   },
   {
     // instrumentation.ts は Next.js が設定する NEXT_RUNTIME（実行環境の判定）だけを読む
-    files: ["src/config.ts", "src/instrumentation.ts", "test/**/*.ts"],
+    // proxy.ts は CSP の開発時の緩和のために NODE_ENV（ビルド時に埋め込まれる）だけを読む
+    files: ["src/config.ts", "src/instrumentation.ts", "src/proxy.ts", "test/**/*.ts"],
     rules: { "no-restricted-properties": "off" },
   },
 ]);

@@ -15,10 +15,11 @@
   "features": {
     "ghcr.io/anthropics/devcontainer-features/claude-code:1.0.5": {}
   },
-  "forwardPorts": [3000, 8787],
+  "forwardPorts": [3000, 8787, "mailpit:8025"],
   "portsAttributes": {
     "3000": { "label": "web" },
-    "8787": { "label": "backend" }
+    "8787": { "label": "backend" },
+    "mailpit:8025": { "label": "mailpit" }
   },
   "customizations": {
     "vscode": {

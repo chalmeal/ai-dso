@@ -1,5 +1,5 @@
-# ai-dso: 開発環境（開発用コンテナ + PostgreSQL）
-# パスワードは .devcontainer/.env（initialize.sh が生成）から読み込む。
+# ai-dso: 開発環境（開発用コンテナ + PostgreSQL + Mailpit）
+# パスワードと AUTH_SECRET は .devcontainer/.env（initialize.sh が生成）から読み込む。
 name: ai-dso
 
 services:
@@ -16,6 +16,14 @@ services:
       DATABASE_URL: postgresql://app:${APP_DB_PASSWORD:?initialize.sh を実行してください}@db:5432/appdb
       MIGRATION_DATABASE_URL: postgresql://migrator:${MIGRATOR_DB_PASSWORD:?initialize.sh を実行してください}@db:5432/appdb
       BACKEND_URL: http://localhost:8787
+      # backend の認証・メールの設定（apps/backend/README.md）
+      AUTH_SECRET: ${AUTH_SECRET:?initialize.sh を実行してください}
+      APP_BASE_URL: http://localhost:3000
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      MAIL_FROM: noreply@example.com
+      # backend は web からだけ呼ばれる前提で、web が渡すクライアントの IP アドレスを信用する
+      TRUST_CLIENT_IP_HEADER: "true"
       # Next.js の利用データ（テレメトリー）を外部に送らない
       NEXT_TELEMETRY_DISABLED: "1"
       # pnpm のストアをリポジトリの外（コンテナのホーム）に置く。リポジトリの直下に .pnpm-store/ を作らないため
@@ -23,6 +31,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      mailpit:
+        condition: service_started
 
   db:
     # イメージはダイジェストで固定する（base-sec §4）
@@ -44,6 +54,15 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+
+  mailpit:
+    # 開発用のメールサーバー。送ったメールを保存し、Web の画面で見られる（外部には送らない）。
+    # イメージはダイジェストで固定する（base-sec §4）
+    image: axllent/mailpit:v1.34.1@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d
+    # ポートはホストに公開しない。SMTP（1025）はコンテナ間のネットワークだけで使い、
+    # Web の画面（8025）は devcontainer のポート転送で開く
+    environment:
+      MP_MAX_MESSAGES: "500"
 
 volumes:
   db-data:

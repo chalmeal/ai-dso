@@ -1,0 +1,652 @@
+// 認証の API の結合テスト（PostgreSQL を使う）。DATABASE_URL・MIGRATION_DATABASE_URL がない環境では実行しない。
+// 監査ログはアプリ用の DB ユーザーでは消せない（REVOKE 済み）ため、片付けはマイグレーション用のユーザーで行う。
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { minutes, hours } from "../src/auth/constants.js";
+import { generateToken, generateUserId, hashToken } from "../src/auth/crypto.js";
+import { hashPassword, verifyPassword } from "../src/auth/password.js";
+import { createPrismaClient } from "../src/db.js";
+import type { MailMessage } from "../src/mail/mailer.js";
+import { testApp, testClock } from "./helpers.js";
+
+const databaseUrl = process.env.DATABASE_URL;
+const migrationUrl = process.env.MIGRATION_DATABASE_URL;
+
+const PASSWORD = "test-password-0001-aaaa";
+const NEW_PASSWORD = "test-password-0002-bbbb";
+
+describe.skipIf(!databaseUrl || !migrationUrl)("認証 API（結合テスト）", () => {
+  const prisma = createPrismaClient(databaseUrl ?? "");
+  const admin = createPrismaClient(migrationUrl ?? "");
+  let passwordHash: string;
+
+  beforeEach(async () => {
+    await admin.$executeRaw`TRUNCATE "audit_logs", "mfa_challenges", "auth_tokens", "sessions", "users" RESTART IDENTITY CASCADE`;
+    passwordHash ??= await hashPassword(PASSWORD);
+  });
+
+  afterAll(async () => {
+    await admin.$executeRaw`TRUNCATE "audit_logs", "mfa_challenges", "auth_tokens", "sessions", "users" RESTART IDENTITY CASCADE`;
+    await prisma.$disconnect();
+    await admin.$disconnect();
+  });
+
+  async function createUser(
+    overrides: {
+      email?: string;
+      status?: string;
+      isMfaEnabled?: boolean;
+      withPassword?: boolean;
+    } = {},
+  ) {
+    const status = overrides.status ?? "active";
+    return prisma.user.create({
+      data: {
+        userId: generateUserId(),
+        email: overrides.email ?? "taro@example.com",
+        name: "山田 太郎",
+        role: "normal",
+        status,
+        passwordHash: overrides.withPassword === false ? null : passwordHash,
+        isMfaEnabled: overrides.isMfaEnabled ?? false,
+      },
+    });
+  }
+
+  function setup(config: Record<string, string> = {}) {
+    const clock = testClock(new Date());
+    const ctx = testApp({
+      prisma,
+      clock,
+      config: { MFA_REQUIRED: "false", TRUST_CLIENT_IP_HEADER: "true", ...config },
+    });
+    const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
+      ctx.app.request(path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-Client-IP": "192.0.2.10", ...headers },
+        body: JSON.stringify(body),
+      });
+    const get = (path: string, token?: string) =>
+      ctx.app.request(path, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+    return { ...ctx, post, get };
+  }
+
+  const codeFrom = (mail: MailMessage | undefined) =>
+    /\b(\d{6})\b/.exec(mail?.text ?? "")?.[1] ?? "";
+  const tokenFrom = (mail: MailMessage | undefined) =>
+    decodeURIComponent(/#token=([^\s]+)/.exec(mail?.text ?? "")?.[1] ?? "");
+
+  async function auditLogs() {
+    return prisma.auditLog.findMany({ orderBy: { id: "asc" } });
+  }
+
+  describe("ログイン（POST /sessions）", () => {
+    it("MFA が不要なら、セッショントークンを返し、監査ログに成功を記録する", async () => {
+      await createUser();
+      const { post, get } = setup();
+      const res = await post("/sessions", { email: " Taro@Example.com ", password: PASSWORD });
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as { mfaRequired: boolean; sessionToken: string };
+      expect(body.mfaRequired).toBe(false);
+      expect(body.sessionToken).toMatch(/^[A-Za-z0-9_-]{43}$/);
+
+      const session = await prisma.session.findFirstOrThrow();
+      expect(session.tokenHash).toBe(hashToken(body.sessionToken));
+      expect(session.ipAddress).toBe("192.0.2.10");
+
+      const logs = await auditLogs();
+      expect(logs).toHaveLength(1);
+      expect(logs[0]).toMatchObject({ action: "login", result: "success" });
+
+      const me = await get("/me", body.sessionToken);
+      expect(me.status).toBe(200);
+    });
+
+    it("パスワードの誤り・アカウントなし・無効は、同じ 401 を返す", async () => {
+      await createUser();
+      await createUser({ email: "disabled@example.com", status: "disabled" });
+      const { post } = setup();
+      const responses = await Promise.all([
+        post("/sessions", { email: "taro@example.com", password: "wrong-password-123" }),
+        post("/sessions", { email: "nobody@example.com", password: PASSWORD }),
+        post("/sessions", { email: "disabled@example.com", password: PASSWORD }),
+      ]);
+      const bodies = await Promise.all(responses.map((r) => r.json()));
+      for (const res of responses) expect(res.status).toBe(401);
+      expect(new Set(bodies.map((b) => JSON.stringify(b))).size).toBe(1);
+
+      const logs = await auditLogs();
+      expect(logs.map((l) => l.result)).toEqual(["failure", "failure", "failure"]);
+      expect(logs.map((l) => (l.detail as { reason: string }).reason).sort()).toEqual([
+        "inactive",
+        "invalid_credentials",
+        "invalid_credentials",
+      ]);
+    });
+
+    it("10 回続けて失敗すると 15 分ロックし、正しいパスワードでもログインできない", async () => {
+      const user = await createUser();
+      const { post, clock } = setup();
+      for (let i = 0; i < 10; i += 1) {
+        expect(
+          (await post("/sessions", { email: user.email, password: "wrong-password-123" })).status,
+        ).toBe(401);
+      }
+      const locked = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+      expect(locked.lockedUntil).not.toBeNull();
+      expect(locked.failedLoginCount).toBe(0);
+
+      expect((await post("/sessions", { email: user.email, password: PASSWORD })).status).toBe(401);
+      const lastLog = (await auditLogs()).at(-1);
+      expect(lastLog?.detail).toEqual({ reason: "locked" });
+
+      clock.advance(minutes(15) + 1000);
+      expect((await post("/sessions", { email: user.email, password: PASSWORD })).status).toBe(200);
+    });
+
+    it("IP アドレスごとに 15 分 50 回を超えると 429 と Retry-After を返す", async () => {
+      const { post } = setup();
+      for (let i = 0; i < 50; i += 1) {
+        await post("/sessions", { email: "nobody@example.com", password: "x" });
+      }
+      const res = await post("/sessions", { email: "nobody@example.com", password: "x" });
+      expect(res.status).toBe(429);
+      expect(Number(res.headers.get("retry-after"))).toBeGreaterThan(0);
+      // 別の IP アドレスは数えない
+      const other = await post(
+        "/sessions",
+        { email: "nobody@example.com", password: "x" },
+        { "X-Client-IP": "192.0.2.11" },
+      );
+      expect(other.status).toBe(401);
+    });
+  });
+
+  describe("多要素認証（POST /mfa-verifications・POST /mfa-codes）", () => {
+    async function startMfa() {
+      const user = await createUser();
+      const ctx = setup({ MFA_REQUIRED: "true" });
+      const res = await ctx.post("/sessions", { email: user.email, password: PASSWORD });
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as {
+        mfaRequired: boolean;
+        challengeToken: string;
+        maskedEmail: string;
+      };
+      return { ...ctx, user, body };
+    }
+
+    it("MFA が必須なら仮トークンを返し、確認コードをメールで送る。正しいコードでセッションを返す", async () => {
+      const { body, mail, post, get } = await startMfa();
+      expect(body.mfaRequired).toBe(true);
+      expect(body.maskedEmail).toBe("t***@example.com");
+      expect(body).not.toHaveProperty("sessionToken");
+      expect(await prisma.session.count()).toBe(0);
+      expect(mail.sent).toHaveLength(1);
+      expect(mail.sent[0]?.to).toBe("taro@example.com");
+
+      const code = codeFrom(mail.sent[0]);
+      const challenge = await prisma.mfaChallenge.findFirstOrThrow();
+      expect(challenge.codeHmac).not.toContain(code);
+
+      const res = await post("/mfa-verifications", { challengeToken: body.challengeToken, code });
+      expect(res.status).toBe(200);
+      const { sessionToken } = (await res.json()) as { sessionToken: string };
+      expect((await get("/me", sessionToken)).status).toBe(200);
+
+      // 同じ仮トークンは 2 回使えない
+      const again = await post("/mfa-verifications", { challengeToken: body.challengeToken, code });
+      expect(again.status).toBe(401);
+      expect(((await again.json()) as { error: { code: string } }).error.code).toBe(
+        "MFA_CHALLENGE_INVALID",
+      );
+    });
+
+    it("誤ったコードは残り回数を返し、5 回目でチャレンジを無効にする", async () => {
+      const { body, mail, post } = await startMfa();
+      const code = codeFrom(mail.sent[0]);
+      const wrong = code === "000000" ? "111111" : "000000";
+      for (let remaining = 4; remaining >= 1; remaining -= 1) {
+        const res = await post("/mfa-verifications", {
+          challengeToken: body.challengeToken,
+          code: wrong,
+        });
+        expect(res.status).toBe(400);
+        expect(await res.json()).toMatchObject({
+          error: { code: "MFA_CODE_INVALID", details: [{ remainingAttempts: remaining }] },
+        });
+      }
+      const fifth = await post("/mfa-verifications", {
+        challengeToken: body.challengeToken,
+        code: wrong,
+      });
+      expect(fifth.status).toBe(401);
+      // 無効にしたあとは正しいコードでも通らない
+      const correct = await post("/mfa-verifications", {
+        challengeToken: body.challengeToken,
+        code,
+      });
+      expect(correct.status).toBe(401);
+    });
+
+    it("期限切れのコードは通らない", async () => {
+      const { body, mail, post, clock } = await startMfa();
+      clock.advance(minutes(10));
+      const res = await post("/mfa-verifications", {
+        challengeToken: body.challengeToken,
+        code: codeFrom(mail.sent[0]),
+      });
+      expect(res.status).toBe(401);
+    });
+
+    it("再送は 60 秒あけ、3 回までにする。再送すると前のコードは使えない", async () => {
+      const { body, mail, post, clock } = await startMfa();
+      const first = codeFrom(mail.sent[0]);
+      const tooSoon = await post("/mfa-codes", { challengeToken: body.challengeToken });
+      expect(tooSoon.status).toBe(429);
+      expect(tooSoon.headers.get("retry-after")).toBe("60");
+
+      for (let i = 1; i <= 3; i += 1) {
+        clock.advance(60_000);
+        const res = await post("/mfa-codes", { challengeToken: body.challengeToken });
+        expect(res.status).toBe(200);
+        expect(await res.json()).toMatchObject({ remainingResends: 3 - i });
+      }
+      clock.advance(60_000);
+      const limit = await post("/mfa-codes", { challengeToken: body.challengeToken });
+      expect(limit.status).toBe(429);
+      expect(((await limit.json()) as { error: { code: string } }).error.code).toBe(
+        "MFA_RESEND_LIMIT_EXCEEDED",
+      );
+      expect(mail.sent).toHaveLength(4);
+
+      const latest = codeFrom(mail.sent.at(-1));
+      if (first !== latest) {
+        const old = await post("/mfa-verifications", {
+          challengeToken: body.challengeToken,
+          code: first,
+        });
+        expect(old.status).toBe(400);
+      }
+      const ok = await post("/mfa-verifications", {
+        challengeToken: body.challengeToken,
+        code: latest,
+      });
+      expect(ok.status).toBe(200);
+    });
+
+    it("メールを送れなければ 500 を返し、仮トークンを返さない", async () => {
+      const user = await createUser();
+      const { post, mail } = setup({ MFA_REQUIRED: "true" });
+      mail.state.fail = true;
+      const res = await post("/sessions", { email: user.email, password: PASSWORD });
+      expect(res.status).toBe(500);
+      expect(await res.text()).not.toContain("challengeToken");
+    });
+
+    it("MFA_REQUIRED=false でも、本人が MFA を有効にしていれば確認コードを求める", async () => {
+      const user = await createUser({ isMfaEnabled: true });
+      const { post } = setup({ MFA_REQUIRED: "false" });
+      const res = await post("/sessions", { email: user.email, password: PASSWORD });
+      expect(await res.json()).toMatchObject({ mfaRequired: true });
+    });
+  });
+
+  describe("セッション", () => {
+    async function login() {
+      const user = await createUser();
+      const ctx = setup();
+      const res = await ctx.post("/sessions", { email: user.email, password: PASSWORD });
+      const { sessionToken } = (await res.json()) as { sessionToken: string };
+      return { ...ctx, user, sessionToken };
+    }
+
+    it("トークンがない・形式が違う・知らないトークンは 401", async () => {
+      const { get } = setup();
+      expect((await get("/me")).status).toBe(401);
+      expect((await get("/me", "not a token!")).status).toBe(401);
+      expect((await get("/me", generateToken())).status).toBe(401);
+    });
+
+    it("GET /me は本人の情報を返し、内部の id・パスワードハッシュを含めない", async () => {
+      const { get, sessionToken, user } = await login();
+      const res = await get("/me", sessionToken);
+      const text = await res.text();
+      const body = JSON.parse(text) as Record<string, unknown>;
+      expect(body).toMatchObject({
+        id: user.userId,
+        email: user.email,
+        role: "normal",
+        mfaRequired: false,
+        hasAvatar: false,
+        previousLoginAt: null,
+      });
+      expect(text).not.toContain("argon2");
+      expect(text).not.toContain("passwordHash");
+    });
+
+    it("2 回目のログインでは、前回のログイン日時を返す", async () => {
+      const { post, get, user, clock } = await login();
+      clock.advance(minutes(5));
+      const res = await post("/sessions", { email: user.email, password: PASSWORD });
+      const { sessionToken } = (await res.json()) as { sessionToken: string };
+      const me = (await (await get("/me", sessionToken)).json()) as {
+        previousLoginAt: string | null;
+      };
+      expect(me.previousLoginAt).not.toBeNull();
+    });
+
+    it("操作がないまま 30 分たつと無効になる。操作すれば延びる", async () => {
+      const { get, sessionToken, clock } = await login();
+      clock.advance(minutes(29));
+      expect((await get("/me", sessionToken)).status).toBe(200);
+      clock.advance(minutes(29));
+      expect((await get("/me", sessionToken)).status).toBe(200);
+      clock.advance(minutes(30));
+      expect((await get("/me", sessionToken)).status).toBe(401);
+    });
+
+    it("操作を続けても、ログインから 12 時間たつと無効になる", async () => {
+      const { get, sessionToken, clock } = await login();
+      for (let elapsed = 0; elapsed < hours(12) - minutes(20); elapsed += minutes(20)) {
+        clock.advance(minutes(20));
+        expect((await get("/me", sessionToken)).status).toBe(200);
+      }
+      clock.advance(minutes(20));
+      expect((await get("/me", sessionToken)).status).toBe(401);
+    });
+
+    it("ログアウトするとトークンは使えなくなり、監査ログに記録する", async () => {
+      const { app, get, sessionToken } = await login();
+      const res = await app.request("/sessions/current", {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${sessionToken}` },
+      });
+      expect(res.status).toBe(204);
+      expect((await get("/me", sessionToken)).status).toBe(401);
+      expect((await auditLogs()).at(-1)).toMatchObject({ action: "logout", result: "success" });
+    });
+
+    it("ユーザーを無効にすると、そのユーザーのセッションは使えない", async () => {
+      const { get, sessionToken, user } = await login();
+      await prisma.user.update({ where: { id: user.id }, data: { status: "disabled" } });
+      expect((await get("/me", sessionToken)).status).toBe(401);
+    });
+  });
+
+  describe("パスワード再発行（POST /password-reset-requests・POST /password-resets）", () => {
+    it("登録の有無にかかわらず 202 を返し、登録があるときだけメールを送る", async () => {
+      await createUser();
+      const { post, mail } = setup();
+      expect((await post("/password-reset-requests", { email: "taro@example.com" })).status).toBe(
+        202,
+      );
+      expect((await post("/password-reset-requests", { email: "nobody@example.com" })).status).toBe(
+        202,
+      );
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(mail.sent).toHaveLength(1);
+      expect(mail.sent[0]?.text).toContain("https://app.example/password/reset#token=");
+      const logs = await auditLogs();
+      expect(logs.map((l) => l.detail)).toEqual([null, { reason: "user_not_found" }]);
+    });
+
+    it("同じメールアドレスへのメールは 1 時間に 3 通まで（4 回目も 202）", async () => {
+      await createUser();
+      const { post, mail } = setup();
+      for (let i = 0; i < 4; i += 1) {
+        expect((await post("/password-reset-requests", { email: "taro@example.com" })).status).toBe(
+          202,
+        );
+      }
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(mail.sent).toHaveLength(3);
+    });
+
+    it("トークンでパスワードを再設定すると、既存のセッションを無効にし、トークンは 1 回しか使えない", async () => {
+      const user = await createUser();
+      const { post, get, mail } = setup();
+      const login = await post("/sessions", { email: user.email, password: PASSWORD });
+      const { sessionToken } = (await login.json()) as { sessionToken: string };
+
+      await post("/password-reset-requests", { email: user.email });
+      await new Promise((resolve) => setImmediate(resolve));
+      const token = tokenFrom(mail.sent[0]);
+
+      const res = await post("/password-resets", { token, newPassword: NEW_PASSWORD });
+      expect(res.status).toBe(200);
+      expect((await get("/me", sessionToken)).status).toBe(401);
+
+      const updated = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+      expect(await verifyPassword(updated.passwordHash ?? "", NEW_PASSWORD)).toBe(true);
+
+      const again = await post("/password-resets", { token, newPassword: "another-long-pass-99" });
+      expect(again.status).toBe(400);
+      expect(((await again.json()) as { error: { code: string } }).error.code).toBe(
+        "TOKEN_INVALID",
+      );
+    });
+
+    it("期限切れのトークンは TOKEN_INVALID", async () => {
+      const user = await createUser();
+      const { post, mail, clock } = setup();
+      await post("/password-reset-requests", { email: user.email });
+      await new Promise((resolve) => setImmediate(resolve));
+      clock.advance(minutes(30));
+      const res = await post("/password-resets", {
+        token: tokenFrom(mail.sent[0]),
+        newPassword: NEW_PASSWORD,
+      });
+      expect(((await res.json()) as { error: { code: string } }).error.code).toBe("TOKEN_INVALID");
+    });
+
+    it("方針に合わないパスワードは VALIDATION_ERROR で、トークンは使用済みにしない", async () => {
+      const user = await createUser();
+      const { post, mail } = setup();
+      await post("/password-reset-requests", { email: user.email });
+      await new Promise((resolve) => setImmediate(resolve));
+      const token = tokenFrom(mail.sent[0]);
+
+      const short = await post("/password-resets", { token, newPassword: "short" });
+      expect(short.status).toBe(400);
+      expect(await short.json()).toMatchObject({
+        error: {
+          code: "VALIDATION_ERROR",
+          details: [{ field: "newPassword", reason: "too_short" }],
+        },
+      });
+      expect((await post("/password-resets", { token, newPassword: NEW_PASSWORD })).status).toBe(
+        200,
+      );
+    });
+  });
+
+  describe("招待の受諾（POST /invitation-acceptances）", () => {
+    async function invite() {
+      const user = await createUser({
+        email: "new@example.com",
+        status: "invited",
+        withPassword: false,
+      });
+      const token = generateToken();
+      await prisma.authToken.create({
+        data: {
+          userId: user.id,
+          purpose: "invitation",
+          tokenHash: hashToken(token),
+          expiresAt: new Date(Date.now() + hours(72)),
+        },
+      });
+      return { user, token };
+    }
+
+    it("パスワードを設定すると active になり、ログインできる", async () => {
+      const { user, token } = await invite();
+      const { post } = setup();
+      const res = await post("/invitation-acceptances", {
+        token,
+        email: " New@Example.com ",
+        password: NEW_PASSWORD,
+      });
+      expect(res.status).toBe(200);
+      const updated = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+      expect(updated.status).toBe("active");
+      expect((await post("/sessions", { email: user.email, password: NEW_PASSWORD })).status).toBe(
+        200,
+      );
+      expect((await auditLogs()).map((l) => l.action)).toEqual(["invitation_acceptance", "login"]);
+    });
+
+    it("再発行のトークンでは受諾できない（用途が違う）", async () => {
+      const user = await createUser();
+      const token = generateToken();
+      await prisma.authToken.create({
+        data: {
+          userId: user.id,
+          purpose: "password_reset",
+          tokenHash: hashToken(token),
+          expiresAt: new Date(Date.now() + minutes(30)),
+        },
+      });
+      const { post } = setup();
+      const res = await post("/invitation-acceptances", {
+        token,
+        email: user.email,
+        password: NEW_PASSWORD,
+      });
+      expect(((await res.json()) as { error: { code: string } }).error.code).toBe("TOKEN_INVALID");
+    });
+
+    it("メールアドレスを含むパスワードは contains_user_info", async () => {
+      const { token } = await invite();
+      const { post } = setup();
+      const res = await post("/invitation-acceptances", {
+        token,
+        email: "new@example.com",
+        password: "new@example.com-2026",
+      });
+      expect(await res.json()).toMatchObject({
+        error: { details: [{ field: "password", reason: "contains_user_info" }] },
+      });
+    });
+
+    it("メールアドレスが招待されたものと違えば設定せず、トークンは使用済みにしない", async () => {
+      const { user, token } = await invite();
+      const { post } = setup();
+      const res = await post("/invitation-acceptances", {
+        token,
+        email: "other@example.com",
+        password: NEW_PASSWORD,
+      });
+      expect(res.status).toBe(400);
+      expect(await res.json()).toMatchObject({
+        error: {
+          code: "VALIDATION_ERROR",
+          details: [{ field: "email", reason: "email_mismatch" }],
+        },
+      });
+      const unchanged = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+      expect(unchanged.status).toBe("invited");
+      expect(unchanged.passwordHash).toBeNull();
+      const logs = await auditLogs();
+      expect(logs.at(-1)).toMatchObject({
+        action: "invitation_acceptance",
+        result: "failure",
+        detail: { reason: "email_mismatch" },
+      });
+      // 入力されたメールアドレスは監査ログに残さない
+      expect(JSON.stringify(logs.map((l) => l.detail))).not.toContain("other@example.com");
+
+      // 正しいメールアドレスで入力し直せる
+      const retry = await post("/invitation-acceptances", {
+        token,
+        email: user.email,
+        password: NEW_PASSWORD,
+      });
+      expect(retry.status).toBe(200);
+    });
+
+    it("メールアドレスがない・形式が違うときは VALIDATION_ERROR", async () => {
+      const { token } = await invite();
+      const { post } = setup();
+      for (const body of [
+        { token, password: NEW_PASSWORD },
+        { token, email: "not-an-email", password: NEW_PASSWORD },
+      ]) {
+        const res = await post("/invitation-acceptances", body);
+        expect(res.status).toBe(400);
+        expect(await res.json()).toMatchObject({
+          error: { code: "VALIDATION_ERROR", details: [{ field: "email" }] },
+        });
+      }
+    });
+
+    it("トークンが使えないときは、メールアドレスより先に TOKEN_INVALID を返す", async () => {
+      const { post } = setup();
+      const res = await post("/invitation-acceptances", {
+        token: generateToken(),
+        email: "new@example.com",
+        password: NEW_PASSWORD,
+      });
+      expect(((await res.json()) as { error: { code: string } }).error.code).toBe("TOKEN_INVALID");
+    });
+  });
+
+  describe("監査ログ", () => {
+    it("パスワード・トークン・確認コードを記録しない", async () => {
+      const user = await createUser();
+      const { post, mail } = setup({ MFA_REQUIRED: "true" });
+      const login = await post("/sessions", { email: user.email, password: PASSWORD });
+      const { challengeToken } = (await login.json()) as { challengeToken: string };
+      const code = codeFrom(mail.sent[0]);
+      await post("/mfa-verifications", {
+        challengeToken,
+        code: code === "000000" ? "111111" : "000000",
+      });
+      const verified = await post("/mfa-verifications", { challengeToken, code });
+      const { sessionToken } = (await verified.json()) as { sessionToken: string };
+      await post("/password-reset-requests", { email: user.email });
+      await new Promise((resolve) => setImmediate(resolve));
+      const resetToken = tokenFrom(mail.sent.at(-1));
+      await post("/password-resets", { token: resetToken, newPassword: NEW_PASSWORD });
+
+      const dump = JSON.stringify(await auditLogs(), (_k, v: unknown) =>
+        typeof v === "bigint" ? v.toString() : v,
+      );
+      for (const secret of [
+        PASSWORD,
+        NEW_PASSWORD,
+        challengeToken,
+        sessionToken,
+        resetToken,
+        passwordHash,
+      ]) {
+        expect(dump).not.toContain(secret);
+      }
+      expect(dump).not.toContain(`"${code}"`);
+    });
+
+    it("アプリ用の DB ユーザーは監査ログを更新・削除できない", async () => {
+      await prisma.auditLog.create({ data: { action: "login", result: "failure" } });
+      await expect(
+        prisma.$executeRaw`UPDATE "audit_logs" SET "result" = 'success'`,
+      ).rejects.toThrow(/permission denied/i);
+      await expect(prisma.$executeRaw`DELETE FROM "audit_logs"`).rejects.toThrow(
+        /permission denied/i,
+      );
+    });
+  });
+
+  describe("公開設定（GET /public-settings）", () => {
+    it("MFA を必須にするかとパスワードの文字数だけを返す", async () => {
+      const { get } = setup({ MFA_REQUIRED: "true" });
+      const res = await get("/public-settings");
+      expect(await res.json()).toEqual({
+        mfaRequired: true,
+        passwordMinLength: 12,
+        passwordMaxLength: 128,
+      });
+    });
+  });
+});
