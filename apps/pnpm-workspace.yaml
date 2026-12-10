@@ -1,0 +1,21 @@
+packages:
+  - backend
+  - web
+
+# サプライチェーン対策（base-sec §4、OWASP Top10 A03）
+# 公開から7日（10080分）未満のバージョンは入れない。Dependabot の cooldown と揃える。
+minimumReleaseAge: 10080
+
+# 依存パッケージのインストール時スクリプトは、ここで許可したものだけを実行する。
+# 許可していないスクリプトがあると pnpm install は失敗する。追加するときは理由を書く。
+allowBuilds:
+  # 使う環境に合ったバイナリは optionalDependencies（@esbuild/*）で入るため、スクリプトは不要
+  esbuild: false
+  # Prisma 7 はスクリプトを実行しなくても generate・migrate が動くため、許可しない
+  "@prisma/engines": false
+  prisma: false
+
+# 既知の脆弱性への対応（OWASP Top10 A03）。親のパッケージが修正版を使うようになったら削除する。
+overrides:
+  # GHSA-7589-6fvf-x4pw（ReDoS、High）。@prisma/config@7.10.1 が effect@3.20.0 を固定しているため上げる
+  effect: 3.22.3

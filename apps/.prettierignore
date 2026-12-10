@@ -1,0 +1,9 @@
+pnpm-lock.yaml
+**/node_modules/
+**/dist/
+**/coverage/
+**/.next/
+backend/src/generated/
+backend/prisma/migrations/
+# Markdown はリポジトリのドキュメントの書き方に合わせ、Prettier では整形しない
+**/*.md

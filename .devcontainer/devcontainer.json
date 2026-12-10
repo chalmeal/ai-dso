@@ -1,0 +1,23 @@
+// ai-dso: 開発環境の定義（詳細: apps/README.md、docs/spec/architecture/application.md）
+{
+  "name": "ai-dso",
+  "dockerComposeFile": "compose.yaml",
+  "service": "app",
+  "workspaceFolder": "/workspaces/ai-dso",
+  "shutdownAction": "stopCompose",
+  "remoteUser": "node",
+  // ホスト側で実行: 開発用 DB のパスワードを生成する
+  "initializeCommand": "bash .devcontainer/initialize.sh",
+  // コンテナ作成後: git hooks の有効化、依存のインストール、マイグレーションの適用
+  "postCreateCommand": "scripts/setup.sh && cd apps && pnpm install --frozen-lockfile && pnpm --filter backend db:deploy",
+  "forwardPorts": [3000, 8787],
+  "portsAttributes": {
+    "3000": { "label": "web" },
+    "8787": { "label": "backend" }
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": ["dbaeumer.vscode-eslint", "esbenp.prettier-vscode", "Prisma.prisma"]
+    }
+  }
+}

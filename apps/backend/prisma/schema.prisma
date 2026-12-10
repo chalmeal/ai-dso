@@ -1,0 +1,27 @@
+// Prisma のスキーマ。接続先は prisma.config.ts で設定する。
+//
+// モデル（テーブル）を追加するときは、docs/spec/db/conventions.md に合わせる。
+// - テーブル名は英小文字のスネークケース・複数形にする（@@map）
+// - カラム名は英小文字のスネークケースにする（@map）
+// - 共通カラム id・created_at・updated_at・deleted_at を持たせる
+// - 先に docs/spec/db/ にテーブルの設計書を書く
+//
+// 例:
+// model User {
+//   id        BigInt    @id @default(autoincrement())
+//   email     String    @db.VarChar(255)
+//   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+//   updatedAt DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+//   deletedAt DateTime? @map("deleted_at") @db.Timestamptz(3)
+//
+//   @@map("users")
+// }
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}

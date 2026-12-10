@@ -1,0 +1,12 @@
+node_modules/
+dist/
+coverage/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+
+# ローカルの設定（.env の作り方: README.md）。見本の .env.example も各自の手元だけに置く
+.env.example
+
+# Prisma Client（pnpm install 時に生成する）
+backend/src/generated/

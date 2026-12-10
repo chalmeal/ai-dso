@@ -1,0 +1,47 @@
+# ai-dso: 開発環境（開発用コンテナ + PostgreSQL）
+# パスワードは .devcontainer/.env（initialize.sh が生成）から読み込む。
+name: ai-dso
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: sleep infinity
+    volumes:
+      - ..:/workspaces/ai-dso:cached
+    environment:
+      DATABASE_URL: postgresql://app:${APP_DB_PASSWORD:?initialize.sh を実行してください}@db:5432/appdb
+      MIGRATION_DATABASE_URL: postgresql://migrator:${MIGRATOR_DB_PASSWORD:?initialize.sh を実行してください}@db:5432/appdb
+      BACKEND_URL: http://localhost:8787
+      # Next.js の利用データ（テレメトリー）を外部に送らない
+      NEXT_TELEMETRY_DISABLED: "1"
+      # pnpm のストアをリポジトリの外（コンテナのホーム）に置く。リポジトリの直下に .pnpm-store/ を作らないため
+      PNPM_CONFIG_STORE_DIR: /home/node/.local/share/pnpm/store
+    depends_on:
+      db:
+        condition: service_healthy
+
+  db:
+    # イメージはダイジェストで固定する（base-sec §4）
+    image: postgres:18-trixie@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+    # ポートはホストに公開しない（コンテナ間のネットワークだけで使う）
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?initialize.sh を実行してください}
+      POSTGRES_DB: appdb
+      MIGRATOR_DB_PASSWORD: ${MIGRATOR_DB_PASSWORD:?initialize.sh を実行してください}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?initialize.sh を実行してください}
+    volumes:
+      - db-data:/var/lib/postgresql
+      # 初期化は init.sh だけを実行する（init.sql は変数を渡して init.sh から実行する）
+      - ./db/init.sh:/docker-entrypoint-initdb.d/init.sh:ro
+      - ./db/init.sql:/opt/ai-dso/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d appdb"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  db-data:

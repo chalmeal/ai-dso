@@ -22,6 +22,7 @@ ai-dso は、AIエージェントを開発プロセスの中心的な担い手�
 | [scripts/](scripts/) | セットアップ・セキュリティレビュー用スクリプト（`setup.sh` でクローン後の初期設定、`setup-labels.sh` で GitHub のラベル作成） |
 | [tests/](tests/README.md) | リポジトリの仕組み（セキュリティレビュー等）のテスト |
 | [.githooks/](.githooks/) | git hooks（コミット前のシークレット検出・セキュリティレビュー検証） |
+| [.devcontainer/](.devcontainer/devcontainer.json) | 開発環境（devcontainer。開発用コンテナと PostgreSQL。詳細: [アプリケーション構成](docs/spec/architecture/application.md)） |
 | [.github/](.github/) | GitHub Actions のセキュリティ CI、Issue・PR テンプレート、ラベルの定義（`labels.json`）、Dependabot 設定（詳細: [セキュリティ CI](ai-dso/methods/security/ci/security-ci.md)） |
 | [.claude/](.claude/) | Claude Code の skill・hook・権限設定（詳細: [Claude Code の権限設定](ai-dso/methods/security/agent/claude-code.md)） |
 | [.shellcheckrc](.shellcheckrc) | ShellCheck の設定 |

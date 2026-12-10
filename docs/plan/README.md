@@ -23,3 +23,4 @@ ADR の書き方は [ADR](../../ai-dso/methods/develop/adr.md) を参照して�
 | [20261208_chore-dev-workflow/001-develop-harness.md](20261208_chore-dev-workflow/001-develop-harness.md) | 完了 | develop 手法の整備（AI駆動ハーネスと必須範囲の定義） | ADR-001〜005 |
 | [20261208_chore-dev-workflow/002-dev-workflow.md](20261208_chore-dev-workflow/002-dev-workflow.md) | 完了 | 開発フロー（起案 → 詳細化 → 対応 → レビュー）とブランチ種別の整備 | ADR-006〜008 |
 | [20261208_feat-apps-template/001-plan-directory-layout.md](20261208_feat-apps-template/001-plan-directory-layout.md) | 完了 | 計画ファイルをブランチごとのディレクトリにまとめる | ADR-009 |
+| [20261208_feat-apps-template/002-apps-template.md](20261208_feat-apps-template/002-apps-template.md) | 完了 | apps のテンプレートアプリケーション（backend: Hono + Prisma / web: Next.js）と devcontainer の作成 | ADR-010〜017 |
