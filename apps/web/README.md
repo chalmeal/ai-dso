@@ -50,4 +50,5 @@ Next.js（App Router）のフロントエンドです。backend にはサーバ�
 | [src/lib/backend.ts](src/lib/backend.ts) | backend を呼び出すクライアント（サーバー側だけ） |
 | [src/lib/logger.ts](src/lib/logger.ts) | サーバー側の構造化ログ |
 | [next.config.ts](next.config.ts) | Next.js の設定（standalone、セキュリティヘッダー） |
+| [AGENTS.md](AGENTS.md) | `next dev` が自動で作る AI エージェント向けの Next.js の注意書き（手で編集しない） |
 | [test/](test/) | テスト |

@@ -15,6 +15,12 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
+  experimental: {
+    // next dev が AGENTS.md に書く「CLI のアップグレードの指示に従う」ブロックを無効にする。
+    // ツールの出力を AI エージェントへの指示にしない（LLM Top10）。依存の更新は AGENTS.md と
+    // pnpm-workspace.yaml の方針（バージョン固定、公開から7日未満は入れない）に従って行う。
+    agentUpgrade: false,
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
