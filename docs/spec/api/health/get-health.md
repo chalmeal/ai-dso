@@ -71,6 +71,15 @@ backend が動いていて、DB に接続できるかを確認する API です�
 
 ## 処理概要
 
+```mermaid
+flowchart TD
+    start([リクエストを受け取る]) --> q["DB に SELECT 1 を実行する<br/>（アプリ用の DB ユーザー app）"]
+    q --> res{2 秒以内に成功した}
+    res -->|はい| ok["200 status: ok"]
+    res -->|いいえ| log[エラーの内容をログに出す]
+    log --> ng["503 status: unavailable"]
+```
+
 1. DB に `SELECT 1` を実行する（アプリ用の DB ユーザー `app` で接続する）。
 2. 2 秒以内に成功したら 200 と `{"status":"ok"}` を返す。
 3. 失敗した、または 2 秒以内に応答がなかったら、エラーの内容をログに出し、503 と `{"status":"unavailable"}` を返す。

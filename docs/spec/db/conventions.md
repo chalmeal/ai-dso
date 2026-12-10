@@ -4,8 +4,9 @@ DB 設計書を書くときのルールと、テーブルの設計で守る共�
 
 ## ファイルの分け方・命名
 
-- 1 テーブルにつき 1 ファイルを作成する。ファイル名はテーブル名とする（例: `users.md`）。
-- ER 図は [er.md](er.md) の 1 ファイルにまとめる。テーブルを追加・変更・削除したら、ER 図も更新する。
+- テーブルの設計書は [tables/](tables/README.md) に、1 テーブルにつき 1 ファイルを作成する。ファイル名はテーブル名とする（例: `tables/users.md`）。
+- テーブルの設計書を追加・削除したら、[tables/README.md](tables/README.md) の一覧も更新する。
+- ER 図は db の直下の [er.md](er.md) の 1 ファイルにまとめる。テーブルを追加・変更・削除したら、ER 図も更新する。
 - 使うデータベース製品とバージョンは、[architecture/application.md](../architecture/application.md) に書く。
 
 ## 設計の共通ルール

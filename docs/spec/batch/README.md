@@ -8,9 +8,10 @@
 | パス | 説明 |
 | --- | --- |
 | [conventions.md](conventions.md) | 記載ルール |
+| [cleanup-expired-auth-data.md](cleanup-expired-auth-data.md) | 期限切れの認証データの削除 |
 
 ## バッチ一覧
 
 | バッチ名 | 実行タイミング | 説明 | 実行権限 |
 | --- | --- | --- | --- |
-| （なし） | | まだファイルがありません | |
+| [期限切れの認証データの削除](cleanup-expired-auth-data.md) | 毎日 3:00（JST） | 期限切れ・無効にしたセッション・トークン・確認コードを物理削除し、結果をイベントログに記録する | アプリ用の DB ユーザー（`app`） |

@@ -24,3 +24,4 @@ ADR の書き方は [ADR](../../ai-dso/methods/develop/adr.md) を参照して�
 | [20261208_chore-dev-workflow/002-dev-workflow.md](20261208_chore-dev-workflow/002-dev-workflow.md) | 完了 | 開発フロー（起案 → 詳細化 → 対応 → レビュー）とブランチ種別の整備 | ADR-006〜008 |
 | [20261208_feat-apps-template/001-plan-directory-layout.md](20261208_feat-apps-template/001-plan-directory-layout.md) | 完了 | 計画ファイルをブランチごとのディレクトリにまとめる | ADR-009 |
 | [20261208_feat-apps-template/002-apps-template.md](20261208_feat-apps-template/002-apps-template.md) | 完了 | apps のテンプレートアプリケーション（backend: Hono + Prisma / web: Next.js）と devcontainer の作成 | ADR-010〜017 |
+| [20261208_feat-apps-template/003-app-base-features.md](20261208_feat-apps-template/003-app-base-features.md) | 承認済み | テンプレートアプリケーションの基本機能（認証・個人設定・管理者設定）と画面の作成 | ADR-018〜023 |
