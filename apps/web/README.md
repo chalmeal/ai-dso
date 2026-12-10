@@ -5,7 +5,7 @@ Next.js（App Router）のフロントエンドです。backend にはサーバ�
 
 ## 設定項目
 
-設定は環境変数で渡し、[src/config.ts](src/config.ts) で読み込んで検証します。サーバーの起動時に検証し（[src/instrumentation.ts](src/instrumentation.ts)）、不正な場合は起動しません。
+設定は環境変数で渡し、[src/config.ts](src/config.ts) で読み込んで検証します。サーバーの起動時に検証し（[src/instrumentation-node.ts](src/instrumentation-node.ts)）、不正な場合は起動しません。
 ブラウザに渡る `NEXT_PUBLIC_` の付いた設定は使っていません。
 
 ローカルで値を変えたいときは、このディレクトリに `.env` を作り、下の表の項目を `項目名=値` の形で書きます（`.env` はコミットしない）。Next.js が `.env` を読み込みます。すでにある環境変数のほうが優先されます（[apps/README.md](../README.md#ローカルの設定env)）。
@@ -45,7 +45,8 @@ Next.js（App Router）のフロントエンドです。backend にはサーバ�
 | --- | --- |
 | [src/app/](src/app/) | 画面（トップページ、エラー画面、404 画面） |
 | [src/config.ts](src/config.ts) | サーバー側の設定モジュール |
-| [src/instrumentation.ts](src/instrumentation.ts) | 起動時の設定の検証 |
+| [src/instrumentation.ts](src/instrumentation.ts) | 起動時の処理（Node.js ランタイムのときだけ instrumentation-node.ts を読み込む） |
+| [src/instrumentation-node.ts](src/instrumentation-node.ts) | 起動時の設定の検証（Node.js ランタイム専用） |
 | [src/lib/backend.ts](src/lib/backend.ts) | backend を呼び出すクライアント（サーバー側だけ） |
 | [src/lib/logger.ts](src/lib/logger.ts) | サーバー側の構造化ログ |
 | [next.config.ts](next.config.ts) | Next.js の設定（standalone、セキュリティヘッダー） |
