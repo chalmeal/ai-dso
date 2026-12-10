@@ -10,6 +10,8 @@ services:
     command: sleep infinity
     volumes:
       - ..:/workspaces/ai-dso:cached
+      # Claude Code の設定・ログイン情報。コンテナを作り直しても残す。ホストの ~/.claude はマウントしない
+      - claude-config:/home/node/.claude
     environment:
       DATABASE_URL: postgresql://app:${APP_DB_PASSWORD:?initialize.sh を実行してください}@db:5432/appdb
       MIGRATION_DATABASE_URL: postgresql://migrator:${MIGRATOR_DB_PASSWORD:?initialize.sh を実行してください}@db:5432/appdb
@@ -45,3 +47,4 @@ services:
 
 volumes:
   db-data:
+  claude-config:

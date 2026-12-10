@@ -28,4 +28,8 @@ RUN set -eu; \
 RUN corepack enable
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 
+# Claude Code の設定・ログイン情報を置くディレクトリ（compose.yaml で名前付きボリュームをマウントする）。
+# 新しいボリュームはこのディレクトリの所有者（node）を引き継ぐ。
+RUN install -d -o node -g node /home/node/.claude
+
 USER node

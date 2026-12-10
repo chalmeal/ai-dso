@@ -14,6 +14,7 @@ pnpm のワークスペースのルートで、バックエンド（Hono）と�
 
 1. VS Code でリポジトリを開き、「Dev Containers: Reopen in Container」を実行する。
    作成前に `.devcontainer/initialize.sh` が開発用 DB のパスワードを生成し、作成後に依存のインストールとマイグレーションの適用まで行う。
+   Claude Code はコンテナに入っている。初回だけ、コンテナの中で `claude` を実行して `/login` でログインする（ログイン情報はコンテナ専用のボリュームに残る）。
 2. コンテナの中で、`apps/` から次のコマンドを実行する。
 
 | コマンド | 内容 |

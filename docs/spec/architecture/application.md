@@ -84,10 +84,12 @@ flowchart LR
 | --- | --- |
 | 開発用コンテナ（`app`） | `mcr.microsoft.com/devcontainers/typescript-node`（Node.js 24）をもとに、jq・gh・shellcheck・gitleaks を入れる。root 以外のユーザー（`node`）で動かす |
 | DB コンテナ（`db`） | `postgres`（18）。ポートはホストに公開しない。データは名前付きボリューム `db-data` に置く |
+| Claude Code | CLI は Anthropic 公式の devcontainer feature で、VS Code 拡張は `anthropic.claude-code` で入れる。リポジトリの権限設定・hook（`.claude/`）はコンテナの中でも効く |
+| Claude Code の設定・ログイン情報 | 名前付きボリューム `claude-config`（`/home/node/.claude`）に置き、コンテナを作り直しても残す。ホストの `~/.claude` はマウントしない。API キーはコミットされるファイルに書かない |
 | ポート転送 | web: 3000、backend: 8787 |
 | パスワード | `.devcontainer/initialize.sh` がコンテナの作成前にランダムに生成し、`.devcontainer/.env`（コミットしない）に保存する |
 | DB の初期化 | 初回の作成時に `.devcontainer/db/init.sh` が `init.sql` を実行し、`app`・`migrator` を作る |
-| イメージの固定 | ベースイメージ・PostgreSQL のイメージはダイジェストで、gitleaks はバージョンとチェックサムで固定する |
+| イメージの固定 | ベースイメージ・PostgreSQL のイメージはダイジェストで、gitleaks はバージョンとチェックサムで固定する。Claude Code の feature は `devcontainer.json` でバージョンを指定し、ダイジェストは `.devcontainer/devcontainer-lock.json`（コミットする）で固定する |
 
 ## 関連
 

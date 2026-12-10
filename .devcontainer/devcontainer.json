@@ -10,6 +10,11 @@
   "initializeCommand": "bash .devcontainer/initialize.sh",
   // コンテナ作成後: git hooks の有効化、依存のインストール、マイグレーションの適用
   "postCreateCommand": "scripts/setup.sh && cd apps && pnpm install --frozen-lockfile && pnpm --filter backend db:deploy",
+  // Claude Code の CLI（Anthropic 公式の feature）。バージョンをここで指定し、
+  // ダイジェストは devcontainer-lock.json で固定する（lock ファイルはコミットする）
+  "features": {
+    "ghcr.io/anthropics/devcontainer-features/claude-code:1.0.5": {}
+  },
   "forwardPorts": [3000, 8787],
   "portsAttributes": {
     "3000": { "label": "web" },
@@ -17,7 +22,12 @@
   },
   "customizations": {
     "vscode": {
-      "extensions": ["dbaeumer.vscode-eslint", "esbenp.prettier-vscode", "Prisma.prisma"]
+      "extensions": [
+        "anthropic.claude-code",
+        "dbaeumer.vscode-eslint",
+        "esbenp.prettier-vscode",
+        "Prisma.prisma"
+      ]
     }
   }
 }
