@@ -649,4 +649,318 @@ describe.skipIf(!databaseUrl || !migrationUrl)("認証 API（結合テスト）"
       });
     });
   });
+
+  describe("本人の設定（/me・GET /users/{userId}/avatar）", () => {
+    const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+    /** 先頭が PNG のシグネチャで、全体が size バイトの画像（中身は判定しないため、残りはゼロ） */
+    const pngOf = (size: number) => {
+      const bytes = new Uint8Array(size);
+      bytes.set(PNG_SIGNATURE);
+      return bytes;
+    };
+    const errorCode = async (res: Response) =>
+      ((await res.json()) as { error: { code: string } }).error.code;
+
+    async function login(email = "taro@example.com", config: Record<string, string> = {}) {
+      const user = await prisma.user.findFirst({ where: { email } });
+      const created = user ?? (await createUser({ email }));
+      const ctx = setup(config);
+      const res = await ctx.post("/sessions", { email, password: PASSWORD });
+      const { sessionToken } = (await res.json()) as { sessionToken: string };
+      const send = (method: string, path: string, body?: unknown, token = sessionToken) =>
+        ctx.app.request(path, {
+          method,
+          headers: {
+            Authorization: `Bearer ${token}`,
+            "X-Client-IP": "192.0.2.10",
+            ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+          },
+          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        });
+      const upload = (bytes: Uint8Array, name = "icon.png", type = "image/png") => {
+        const form = new FormData();
+        form.append("file", new File([bytes], name, { type }));
+        return ctx.app.request("/me/avatar", {
+          method: "PUT",
+          headers: { Authorization: `Bearer ${sessionToken}` },
+          body: form,
+        });
+      };
+      return { ...ctx, user: created, sessionToken, send, upload };
+    }
+
+    it("PATCH /me は本人の名前だけを変え、メールアドレス・ロールは受け付けない", async () => {
+      const other = await createUser({ email: "other@example.com" });
+      const { send, user } = await login();
+      const res = await send("PATCH", "/me", { name: "  山田 花子  " });
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({ id: user.userId, name: "山田 花子" });
+
+      expect((await send("PATCH", "/me", { name: "x", role: "admin" })).status).toBe(400);
+      expect((await send("PATCH", "/me", { name: "x", email: "x@example.com" })).status).toBe(400);
+      expect((await send("PATCH", "/me", { name: "" })).status).toBe(400);
+      expect((await send("PATCH", "/me", { name: "a".repeat(51) })).status).toBe(400);
+      expect((await send("PATCH", "/me", { name: "a\u0007b" })).status).toBe(400);
+
+      const saved = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+      expect(saved).toMatchObject({ name: "山田 花子", role: "normal", email: user.email });
+      const untouched = await prisma.user.findUniqueOrThrow({ where: { id: other.id } });
+      expect(untouched.name).toBe("山田 太郎");
+      const logs = (await auditLogs()).filter((l) => l.action === "profile_update");
+      expect(logs).toHaveLength(1);
+      expect(logs[0]).toMatchObject({ result: "success", actorUserId: user.id });
+    });
+
+    it("アイコンを登録・取得・削除でき、ほかの利用者もアイコンを取得できる", async () => {
+      const { upload, send, user } = await login();
+      const viewer = await login("viewer@example.com");
+      const image = pngOf(100);
+
+      const res = await upload(image);
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as { hasAvatar: boolean; avatarUpdatedAt: string };
+      expect(body.hasAvatar).toBe(true);
+      expect((await (await send("GET", "/me")).json()) as object).toMatchObject({
+        hasAvatar: true,
+        avatarUpdatedAt: body.avatarUpdatedAt,
+      });
+
+      const got = await viewer.send("GET", `/users/${user.userId}/avatar`);
+      expect(got.status).toBe(200);
+      expect(got.headers.get("Content-Type")).toBe("image/png");
+      expect(got.headers.get("X-Content-Type-Options")).toBe("nosniff");
+      expect(got.headers.get("Cache-Control")).toBe("private, max-age=300");
+      expect(new Uint8Array(await got.arrayBuffer())).toEqual(image);
+
+      // ログインしていない・形式が違う・存在しない
+      expect((await viewer.get(`/users/${user.userId}/avatar`)).status).toBe(401);
+      expect((await viewer.send("GET", "/users/not-an-id/avatar")).status).toBe(400);
+      expect((await viewer.send("GET", `/users/${generateUserId()}/avatar`)).status).toBe(404);
+
+      expect((await send("DELETE", "/me/avatar")).status).toBe(204);
+      expect((await viewer.send("GET", `/users/${user.userId}/avatar`)).status).toBe(404);
+      // 登録がなくても 204（何もしない）
+      expect((await send("DELETE", "/me/avatar")).status).toBe(204);
+
+      const actions = (await auditLogs()).map((l) => l.action);
+      expect(actions.filter((a) => a === "avatar_update")).toHaveLength(1);
+      expect(actions.filter((a) => a === "avatar_deletion")).toHaveLength(1);
+    });
+
+    it("アイコンは先頭のバイトで判定し、SVG・偽装したファイル・空のファイルを受け付けない", async () => {
+      const { upload } = await login();
+      const svg = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"></svg>');
+      const spoofed = new TextEncoder().encode("<html><script>alert(1)</script></html>");
+      for (const res of [
+        await upload(svg, "icon.svg", "image/svg+xml"),
+        await upload(spoofed, "icon.png", "image/png"),
+      ]) {
+        expect(res.status).toBe(400);
+        expect(await res.json()).toMatchObject({
+          error: {
+            code: "VALIDATION_ERROR",
+            details: [{ field: "file", reason: "unsupported_type" }],
+          },
+        });
+      }
+      const empty = await upload(new Uint8Array(0));
+      expect(empty.status).toBe(400);
+
+      const jpeg = new Uint8Array(64);
+      jpeg.set([0xff, 0xd8, 0xff]);
+      const webp = new Uint8Array(64);
+      webp.set(new TextEncoder().encode("RIFF\0\0\0\0WEBP"));
+      expect((await upload(jpeg, "a.bin", "application/octet-stream")).status).toBe(200);
+      expect((await upload(webp, "a.bin", "application/octet-stream")).status).toBe(200);
+      const saved = await prisma.user.findFirstOrThrow({ select: { avatarContentType: true } });
+      expect(saved.avatarContentType).toBe("image/webp");
+    });
+
+    it("アイコンは 1MB まで。超えると 413。ほかの API のボディの上限は 64KB のまま", async () => {
+      const { upload, send } = await login();
+      expect((await upload(pngOf(1024 * 1024))).status).toBe(200);
+      const over = await upload(pngOf(1024 * 1024 + 1));
+      expect(over.status).toBe(413);
+      expect(await errorCode(over)).toBe("PAYLOAD_TOO_LARGE");
+      expect((await upload(pngOf(2 * 1024 * 1024))).status).toBe(413);
+
+      const big = await send("PATCH", "/me", { name: "a", pad: "x".repeat(70 * 1024) });
+      expect(big.status).toBe(413);
+    });
+
+    it("パスワードを変えると、今のセッションは残り、ほかのセッションは無効になる", async () => {
+      const first = await login();
+      const second = await login();
+      const res = await second.send("PUT", "/me/password", {
+        currentPassword: PASSWORD,
+        newPassword: NEW_PASSWORD,
+      });
+      expect(res.status).toBe(200);
+      expect((await second.send("GET", "/me")).status).toBe(200);
+      expect((await first.send("GET", "/me")).status).toBe(401);
+
+      const saved = await prisma.user.findUniqueOrThrow({ where: { id: first.user.id } });
+      expect(await verifyPassword(saved.passwordHash ?? "", NEW_PASSWORD)).toBe(true);
+      expect(saved.passwordChangedAt).not.toBeNull();
+      expect(
+        (await second.post("/sessions", { email: saved.email, password: PASSWORD })).status,
+      ).toBe(401);
+
+      const logs = (await auditLogs()).filter((l) => l.action === "password_change");
+      expect(logs).toHaveLength(1);
+      expect(logs[0]).toMatchObject({ result: "success" });
+      const dump = JSON.stringify(await auditLogs(), (_k, v: unknown) =>
+        typeof v === "bigint" ? v.toString() : v,
+      );
+      expect(dump).not.toContain(NEW_PASSWORD);
+      expect(dump).not.toContain(PASSWORD);
+    });
+
+    it("現在のパスワードの誤り・方針に合わない・同じパスワードは 400 で、パスワードは変わらない", async () => {
+      const { send, user } = await login();
+      const wrong = await send("PUT", "/me/password", {
+        currentPassword: "wrong-password-123",
+        newPassword: NEW_PASSWORD,
+      });
+      expect(wrong.status).toBe(400);
+      expect(await errorCode(wrong)).toBe("CURRENT_PASSWORD_INCORRECT");
+
+      const short = await send("PUT", "/me/password", {
+        currentPassword: PASSWORD,
+        newPassword: "short",
+      });
+      expect(short.status).toBe(400);
+      expect(await short.json()).toMatchObject({
+        error: { code: "VALIDATION_ERROR", details: [{ field: "newPassword" }] },
+      });
+      const same = await send("PUT", "/me/password", {
+        currentPassword: PASSWORD,
+        newPassword: PASSWORD,
+      });
+      expect(await same.json()).toMatchObject({
+        error: { details: [{ field: "newPassword", reason: "same_as_current" }] },
+      });
+
+      const saved = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+      expect(await verifyPassword(saved.passwordHash ?? "", PASSWORD)).toBe(true);
+      const failures = (await auditLogs()).filter((l) => l.action === "password_change");
+      expect(failures).toHaveLength(1);
+      expect(failures[0]).toMatchObject({
+        result: "failure",
+        detail: { reason: "current_password_incorrect" },
+      });
+    });
+
+    it("現在のパスワードの誤りは、パスワードの変更と MFA の無効化を合わせて 5 回までで、超えると 429", async () => {
+      const { send } = await login();
+      await prisma.user.updateMany({ data: { isMfaEnabled: true } });
+      for (let i = 0; i < 3; i += 1) {
+        const res = await send("PUT", "/me/password", {
+          currentPassword: "wrong-password-123",
+          newPassword: NEW_PASSWORD,
+        });
+        expect(res.status).toBe(400);
+      }
+      for (let i = 0; i < 2; i += 1) {
+        const res = await send("PUT", "/me/mfa", {
+          enabled: false,
+          currentPassword: "wrong-password-123",
+        });
+        expect(res.status).toBe(400);
+      }
+      const limited = await send("PUT", "/me/password", {
+        currentPassword: PASSWORD,
+        newPassword: NEW_PASSWORD,
+      });
+      expect(limited.status).toBe(429);
+      expect(limited.headers.get("Retry-After")).not.toBeNull();
+      expect(
+        (await send("PUT", "/me/mfa", { enabled: false, currentPassword: PASSWORD })).status,
+      ).toBe(429);
+    });
+
+    it("確認コードで MFA を有効にし、現在のパスワードで無効にする", async () => {
+      const { send, mail, user } = await login();
+      const sent = await send("POST", "/me/mfa-codes");
+      expect(sent.status).toBe(200);
+      expect(await sent.json()).toMatchObject({ remainingResends: 3 });
+      expect(mail.sent).toHaveLength(1);
+      expect(mail.sent[0]?.to).toBe(user.email);
+      const code = codeFrom(mail.sent[0]);
+
+      // 60 秒たたないうちの再送は 429
+      expect((await send("POST", "/me/mfa-codes")).status).toBe(429);
+
+      const wrongCode = code === "000000" ? "111111" : "000000";
+      const wrong = await send("PUT", "/me/mfa", { enabled: true, code: wrongCode });
+      expect(wrong.status).toBe(400);
+      expect(await wrong.json()).toMatchObject({
+        error: { code: "MFA_CODE_INVALID", details: [{ remainingAttempts: 4 }] },
+      });
+
+      const enabled = await send("PUT", "/me/mfa", { enabled: true, code });
+      expect(enabled.status).toBe(200);
+      expect(await enabled.json()).toMatchObject({ isMfaEnabled: true });
+      // 有効なら、確認コードの送信・有効化は 409
+      expect((await send("POST", "/me/mfa-codes")).status).toBe(409);
+      expect((await send("PUT", "/me/mfa", { enabled: true, code })).status).toBe(409);
+
+      const wrongPassword = await send("PUT", "/me/mfa", {
+        enabled: false,
+        currentPassword: "wrong-password-123",
+      });
+      expect(await errorCode(wrongPassword)).toBe("CURRENT_PASSWORD_INCORRECT");
+      const disabled = await send("PUT", "/me/mfa", { enabled: false, currentPassword: PASSWORD });
+      expect(disabled.status).toBe(200);
+      expect(await disabled.json()).toMatchObject({ isMfaEnabled: false });
+
+      const logs = (await auditLogs())
+        .filter((l) => l.action === "mfa_enable" || l.action === "mfa_disable")
+        .map((l) => `${l.action}:${l.result}`);
+      expect(logs).toEqual([
+        "mfa_enable:failure",
+        "mfa_enable:success",
+        "mfa_disable:failure",
+        "mfa_disable:success",
+      ]);
+      expect(JSON.stringify((await auditLogs()).map((l) => l.detail))).not.toContain(code);
+    });
+
+    it("確認コードは発行したセッションでしか使えない", async () => {
+      const first = await login();
+      const second = await login();
+      await first.send("POST", "/me/mfa-codes");
+      const code = codeFrom(first.mail.sent[0]);
+      const res = await second.send("PUT", "/me/mfa", { enabled: true, code });
+      expect(res.status).toBe(400);
+      expect(await res.json()).toMatchObject({
+        error: { code: "MFA_CODE_INVALID", details: [{ remainingAttempts: 0 }] },
+      });
+      const saved = await prisma.user.findUniqueOrThrow({ where: { id: first.user.id } });
+      expect(saved.isMfaEnabled).toBe(false);
+    });
+
+    it("MFA が必須の設定では、MFA の有効・無効を変えられない（409）", async () => {
+      const { sessionToken, user } = await login();
+      await prisma.user.update({ where: { id: user.id }, data: { isMfaEnabled: true } });
+      const locked = setup({ MFA_REQUIRED: "true" });
+      const send = (method: string, path: string, body?: unknown) =>
+        locked.app.request(path, {
+          method,
+          headers: { Authorization: `Bearer ${sessionToken}`, "Content-Type": "application/json" },
+          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        });
+      const me = await send("GET", "/me");
+      expect(await me.json()).toMatchObject({ mfaRequired: true, isMfaEnabled: true });
+      for (const res of [
+        await send("POST", "/me/mfa-codes"),
+        await send("PUT", "/me/mfa", { enabled: false, currentPassword: PASSWORD }),
+      ]) {
+        expect(res.status).toBe(409);
+        expect(await errorCode(res)).toBe("MFA_SETTING_LOCKED");
+      }
+      const saved = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+      expect(saved.isMfaEnabled).toBe(true);
+    });
+  });
 });

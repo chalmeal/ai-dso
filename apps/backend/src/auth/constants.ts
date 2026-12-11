@@ -32,6 +32,8 @@ export const RATE_LIMITS = {
   mfaCode: 20,
   passwordResetRequest: 10,
   tokenUse: 20,
+  /** 現在のパスワードの誤り（ユーザーごと。パスワードの変更と MFA の無効化で合わせて数える）。誤ったときだけ数える */
+  currentPassword: 5,
 } as const;
 
 export type RateLimitName = keyof typeof RATE_LIMITS;

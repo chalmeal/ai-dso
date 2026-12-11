@@ -79,7 +79,7 @@ sequenceDiagram
     participant screen as 画面（web）
     participant api as API（backend）
     participant mail as メール
-    user->>screen: 「有効にする」を押す
+    user->>screen: 多要素認証のトグルをオンにする
     screen->>api: POST /me/mfa-codes
     api->>mail: 6 桁の確認コードを送る
     api-->>screen: 200
@@ -151,7 +151,7 @@ sequenceDiagram
 
 | ルール | 内容 |
 | --- | --- |
-| 切り替えられるとき | 設定 `MFA_REQUIRED=false` のときだけ。`true` のときは、画面に切り替えを表示せず、API も 409（`CONFLICT`）を返す |
+| 切り替えられるとき | 設定 `MFA_REQUIRED=false` のときだけ。`true` のときは、画面の切り替えを有効の状態で非活性にし、API も 409（`CONFLICT`）を返す |
 | 有効にするとき | 登録されたメールアドレスに確認コードを送り、その入力を求める。確認コードのルール（有効期限 10 分、1 回限り、5 回の失敗で無効、再送の制限）は [認証](authentication.md#多要素認証mfa) と同じ |
 | 無効にするとき | パスワードの再入力を求める |
 

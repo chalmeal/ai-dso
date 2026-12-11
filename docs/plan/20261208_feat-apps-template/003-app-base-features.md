@@ -386,6 +386,7 @@ stateDiagram-v2
 | フォーム | react-hook-form、`@hookform/resolvers`、zod |
 | 一覧の表 | `@tanstack/react-table` |
 | リリース情報 | react-markdown、yaml |
+| 書体 | Noto Sans JP（`next/font/google`。依存は増えない。ADR-024） |
 
 - 今の方針どおり、バージョンを完全に固定し、公開から 7 日未満のものは入れない。上の表にない依存（各パッケージの公式のプラグインを除く）を足す必要が出たら、作業を止めて相談する。
 
@@ -503,6 +504,14 @@ stateDiagram-v2
 - 決定: 1。テーブルを増やさず、構成を簡単にする。Prisma が既定ですべての列を読む問題は、Prisma Client の全体の設定（`omit`）で画像の列を既定では読まないようにして避ける。オブジェクトストレージは、infra がない今の段階では使わない。
 - 影響: `users` を読む処理で画像の列が必要なときは、明示して読む。オブジェクトストレージに移すときは、`users` の列を置き場所のキーに替えるマイグレーションが必要になる。
 
+### ADR-024: 画面の書体は Noto Sans JP にし、`next/font/google` で読み込む
+
+- 状態: 採用
+- 背景: 書体を指定していなかったため、日本語は OS が選ぶ書体で表示され、太さによって書体が違うように見えた。日本語の書体を Noto Sans JP にそろえる依頼があった。
+- 選択肢: 1. `next/font/google`（ビルドのときに Google Fonts から取得し、アプリから配信する） 2. `next/font/local`（フォントのファイルをリポジトリに置く）
+- 決定: 1。文字の範囲ごとに分けたファイルになり、ページで使う分だけ読み込むので軽い。利用者のブラウザは Google に接続せず、CSP（`font-src 'self'`）も変えなくてよい。依存も増えない。
+- 影響: ビルド（開発環境・CI・本番のビルド）が fonts.googleapis.com に接続する。接続できない環境ではビルドが失敗するため、そのときは 2 に替える。
+
 ## 実施記録
 
 （完了時に記入）
@@ -515,3 +524,4 @@ stateDiagram-v2
 | 2026-12-10 | 設計書の置き場所とロール名を変更: テーブルの設計書を `docs/spec/db/tables/` に置く（db の記載ルールも変更）。一般の利用者のロール名を `general_user` から `normal` に変えた | mizusawa |
 | 2026-12-10 | 残りの設計書（要件定義書、screen・api・batch の設計書、architecture の更新）を作った。画面の「前回のログイン日時」のため、`sessions` に `previous_login_at` を足した | mizusawa |
 | 2026-12-10 | `users` に、外に見せるユーザー ID `user_id`（英小文字と数字の 20 文字のランダムな文字列）を足した。`id` はサロゲートキーとして DB の中だけで使い、API・画面には `user_id` を使う | mizusawa |
+| 2026-12-11 | 画面の書体を Noto Sans JP にし、`next/font/google` で読み込むことにした（ADR-024）。技術構成の表に書体を足した | mizusawa |

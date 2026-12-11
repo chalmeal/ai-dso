@@ -54,6 +54,7 @@ export type BackendResult<T> =
 
 export interface BackendRequest<T> {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+  /** JSON にして送る。FormData はそのまま multipart/form-data で送る（アイコンのアップロード） */
   body?: unknown;
   /** セッショントークン（Authorization: Bearer で渡す） */
   sessionToken?: string | undefined;
@@ -74,7 +75,9 @@ export async function callBackend<T = undefined>(
 ): Promise<BackendResult<T>> {
   const { baseUrl, fetch: fetchImpl = fetch, timeoutMs = 10_000, onError } = options;
   const headers: Record<string, string> = { Accept: "application/json" };
-  if (request.body !== undefined) headers["Content-Type"] = "application/json";
+  const isForm = request.body instanceof FormData;
+  // multipart の区切り（boundary）は fetch が Content-Type に付けるため、FormData のときは指定しない
+  if (request.body !== undefined && !isForm) headers["Content-Type"] = "application/json";
   if (request.sessionToken) headers.Authorization = `Bearer ${request.sessionToken}`;
   if (request.client?.ipAddress) headers["X-Client-IP"] = request.client.ipAddress;
   if (request.client?.userAgent) headers["X-Client-User-Agent"] = request.client.userAgent;
@@ -83,7 +86,11 @@ export async function callBackend<T = undefined>(
     const res = await fetchImpl(new URL(path, baseUrl), {
       method: request.method ?? "GET",
       headers,
-      body: request.body !== undefined ? JSON.stringify(request.body) : null,
+      body: isForm
+        ? (request.body as FormData)
+        : request.body !== undefined
+          ? JSON.stringify(request.body)
+          : null,
       cache: "no-store",
       redirect: "error",
       signal: AbortSignal.timeout(timeoutMs),

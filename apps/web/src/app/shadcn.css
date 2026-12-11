@@ -1,6 +1,8 @@
 /* shadcn/ui のバリアントとアニメーション。shadcn パッケージ（MIT）の dist/tailwind.css（4.23.1）の先頭部分を写したもの。
    ランタイムの依存を増やさないため、パッケージを import せずに使う部分だけを置く。 */
 @theme inline {
+  /* shadcn/ui の部品が見出しに使う書体（生成コードと同じく本文と同じ書体にする） */
+  --font-heading: var(--font-sans);
   @keyframes accordion-down {
     from {
       height: 0;

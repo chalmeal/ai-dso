@@ -1,40 +1,58 @@
-// ダッシュボード（第 1 段階の仮の画面）。ユーザー名とログアウトのボタンだけを表示する。
-// 共通レイアウト（トップバー・サイドバー）とカードは第 2 段階で作る。設計書: docs/spec/screen/dashboard.md
-import { redirect } from "next/navigation";
-import { FormMessage } from "@/components/form-message";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { getConfig } from "@/config";
-import { getCurrentUser } from "@/lib/me";
-import { logout } from "./actions";
+// ダッシュボード。設計書: docs/spec/screen/dashboard.md
+// プロジェクトが業務のカード（件数・お知らせなど）に置き換えて使う前提のひな形。
+import Link from "next/link";
+import { LocalDateTime } from "@/components/local-date-time";
+import { ReleaseLinks } from "@/components/release-links";
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { requireCurrentUser } from "@/lib/me";
+import { listReleases } from "@/lib/releases";
+
+const LATEST_RELEASES = 3;
 
 export default async function DashboardPage() {
-  const current = await getCurrentUser();
-  if (current.status === "unauthenticated") redirect("/session/expired");
+  const current = await requireCurrentUser();
+  // 情報を取得できないときのメッセージは共通レイアウトが表示する
+  if (current.status !== "ok") return null;
+  const { me } = current;
+  const releases = (await listReleases()).slice(0, LATEST_RELEASES);
 
   return (
-    <main className="mx-auto flex max-w-3xl flex-col gap-6 p-6">
-      <header className="flex items-center justify-between">
-        <p className="text-lg font-semibold">{getConfig().APP_NAME}</p>
-        <form action={logout}>
-          <Button type="submit" variant="outline">
-            ログアウト
-          </Button>
-        </form>
-      </header>
-      {current.status === "ok" ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>ようこそ、{current.me.name} さん</CardTitle>
-          </CardHeader>
-          <CardContent>ダッシュボード（仮）</CardContent>
-        </Card>
-      ) : (
-        <FormMessage
-          type="error"
-          text="情報を取得できませんでした。画面を再読み込みしてください。"
-        />
-      )}
-    </main>
+    <>
+      <h1 className="text-2xl font-semibold">ダッシュボード</h1>
+      <Card>
+        <CardHeader>
+          <CardTitle>ようこそ、{me.name} さん</CardTitle>
+        </CardHeader>
+        <CardContent className="text-sm text-muted-foreground">
+          {me.previousLoginAt ? (
+            <p>
+              前回のログイン: <LocalDateTime iso={me.previousLoginAt} />
+            </p>
+          ) : (
+            <p>はじめてのログインです</p>
+          )}
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>最新のリリース情報</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {releases.length === 0 ? (
+            <p className="text-sm text-muted-foreground">リリース情報はありません</p>
+          ) : (
+            <ReleaseLinks releases={releases} />
+          )}
+        </CardContent>
+        <CardFooter>
+          <Link
+            href="/settings/releases"
+            className="text-sm text-primary underline-offset-4 hover:underline"
+          >
+            リリース情報の一覧へ
+          </Link>
+        </CardFooter>
+      </Card>
+    </>
   );
 }

@@ -12,6 +12,8 @@ export interface RateLimitResult {
 export interface RateLimiter {
   /** 1 回分を数え、制限を超えていないかを返す */
   hit(name: RateLimitName, key: string): RateLimitResult;
+  /** 数えずに、すでに上限に達しているかを返す（失敗だけを数える制限で、試す前に確かめるときに使う） */
+  check(name: RateLimitName, key: string): RateLimitResult;
 }
 
 interface Window {
@@ -39,6 +41,15 @@ export class MemoryRateLimiter implements RateLimiter {
     }
     window.count += 1;
     if (window.count > this.limits[name]) {
+      return { allowed: false, retryAfterSeconds: Math.ceil((window.resetAt - now) / 1000) };
+    }
+    return { allowed: true, retryAfterSeconds: 0 };
+  }
+
+  check(name: RateLimitName, key: string): RateLimitResult {
+    const now = this.now();
+    const window = this.windows.get(`${name}:${key}`);
+    if (window && window.resetAt > now && window.count >= this.limits[name]) {
       return { allowed: false, retryAfterSeconds: Math.ceil((window.resetAt - now) / 1000) };
     }
     return { allowed: true, retryAfterSeconds: 0 };

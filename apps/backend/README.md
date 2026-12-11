@@ -61,6 +61,14 @@ pnpm --filter backend user:invite-admin --email admin@example.com --name "管理
 - ログイン・確認コード・パスワード再発行などの IP アドレスごとの回数制限は、プロセスのメモリで数える（[src/auth/rate-limit.ts](src/auth/rate-limit.ts)）。複数台で動かすときは、`RateLimiter` を共有のストア（Redis など）で数える実装に替える。
 - ブラウザは web だけを呼ぶため、backend から見た接続元は web になる。利用者の IP アドレスは、web が `X-Client-IP` で渡す。`TRUST_CLIENT_IP_HEADER=true` にするのは、backend を web 以外から呼べない（ネットワークで閉じている）ときだけにする。web 側の設定は [web の README](../web/README.md) の `TRUSTED_PROXY_COUNT` を参照。
 - アカウントのロック（10 回の失敗で 15 分）と、同じメールアドレスへの再発行のメールの上限（1 時間に 3 通）は DB で数えるため、複数台でも働く。
+- パスワードの変更と MFA の無効化での、現在のパスワードの誤りは、ユーザーごとに 15 分で 5 回まで（2 つの操作を合わせて数える。メモリで数える）。
+
+## 利用者のアイコン
+
+- `PUT /me/avatar` は multipart/form-data の `file` で受け取る。PNG・JPEG・WebP の 1MB までで、形式はファイルの先頭のバイトで判定する（ファイル名・Content-Type は使わない。SVG は受け付けない。[src/users/avatar.ts](src/users/avatar.ts)）。
+- 画像は DB（`users.avatar_image`）にそのまま保存する。**画像に含まれるメタデータ（撮影場所などの Exif）は消さない**（画面で利用者に案内している）。消す必要があるプロジェクトは、画像の処理のライブラリを追加して保存の前に消す。
+- リクエストのボディの上限は 64KB で、`PUT /me/avatar` だけ 1MB と multipart の分（16KB）にしている（[src/app.ts](src/app.ts)）。
+- `GET /users/{userId}/avatar` は、ログイン中のユーザーなら誰のアイコンでも返す（画面の表示に使う）。`X-Content-Type-Options: nosniff` と `Cache-Control: private, max-age=300` を付ける。
 
 ## テーブルの追加
 
@@ -94,9 +102,9 @@ pnpm --filter backend user:invite-admin --email admin@example.com --name "管理
 | [src/auth/](src/auth/) | 認証の部品（パスワードのハッシュと方針、トークン・確認コード、セッション、MFA、回数制限、業務ルールの定数） |
 | [src/mail/](src/mail/) | メールの送信（SMTP）とテンプレート |
 | [src/audit/](src/audit/) | 監査ログの記録 |
-| [src/users/](src/users/) | ユーザーの招待（招待のトークンとメール） |
+| [src/users/](src/users/) | ユーザーの招待（招待のトークンとメール）、アイコンの画像の形式の判定 |
 | [src/middleware/](src/middleware/) | ミドルウェア（リクエストログ、クライアントの情報、認証・認可） |
-| [src/routes/](src/routes/) | ルート（`/health`、`/public-settings`、`/sessions`、`/mfa-verifications`、`/mfa-codes`、`/password-reset-requests`、`/password-resets`、`/invitation-acceptances`、`/me`） |
+| [src/routes/](src/routes/) | ルート（`/health`、`/public-settings`、`/sessions`、`/mfa-verifications`、`/mfa-codes`、`/password-reset-requests`、`/password-resets`、`/invitation-acceptances`、`/me`、`/users`（第 2 段階ではアイコンの取得だけ）） |
 | [src/scripts/](src/scripts/) | CLI（最初の管理者の招待） |
 | [data/](data/README.md) | よく使われるパスワードの一覧（パスワードの方針の確認に使う） |
 | `src/generated/` | 生成した Prisma Client（コミットしない） |

@@ -4,7 +4,7 @@
 | --- | --- |
 | 対象 | [認証](../../../spec/feature/authentication.md) |
 | 対象要件 | [FR-AUTH-01〜13](../../../requirement/app-base-features.md#認証auth)、[NFR-SEC-02〜08](../../../requirement/app-base-features.md#セキュリティsec) |
-| 参照した設計書 | [認証](../../../spec/feature/authentication.md)、[ロール定義](../../../spec/feature/roles.md)、画面（[ログイン](../../../spec/screen/login.md)・[多要素認証](../../../spec/screen/login-mfa.md)・[パスワード再発行の申請](../../../spec/screen/password-forgot.md)・[パスワード再設定](../../../spec/screen/password-reset.md)・[初回パスワード設定](../../../spec/screen/password-setup.md)・[ダッシュボード](../../../spec/screen/dashboard.md)）、[API（auth）](../../../spec/api/README.md)、DB（[users](../../../spec/db/tables/users.md)・[sessions](../../../spec/db/tables/sessions.md)・[auth_tokens](../../../spec/db/tables/auth_tokens.md)・[mfa_challenges](../../../spec/db/tables/mfa_challenges.md)・[audit_logs](../../../spec/db/tables/audit_logs.md)） |
+| 参照した設計書 | [認証](../../../spec/feature/authentication.md)、[ロール定義](../../../spec/feature/roles.md)、画面（[ログイン](../../../spec/screen/login.md)・[多要素認証](../../../spec/screen/login-mfa.md)・[パスワード再発行の申請](../../../spec/screen/password-forgot.md)・[パスワード再設定](../../../spec/screen/password-reset.md)・[初回パスワード設定](../../../spec/screen/password-setup.md)・[ダッシュボード](../../../spec/screen/dashboard.md)・[共通レイアウト](../../../spec/screen/layout.md)）、[API（auth）](../../../spec/api/README.md)、DB（[users](../../../spec/db/tables/users.md)・[sessions](../../../spec/db/tables/sessions.md)・[auth_tokens](../../../spec/db/tables/auth_tokens.md)・[mfa_challenges](../../../spec/db/tables/mfa_challenges.md)・[audit_logs](../../../spec/db/tables/audit_logs.md)） |
 | 状態 | 作成中 |
 
 ## 前提条件
@@ -61,7 +61,7 @@
 
 | テスト ID | 観点 | 対象要件 | 前提条件 | 手順 | 期待結果 |
 | --- | --- | --- | --- | --- | --- |
-| ST-authentication-026 | 正常系 | FR-AUTH-08 | 一般ユーザー A でログインしている | 1. ダッシュボードの「ログアウト」を押す<br>2. <http://localhost:3000/dashboard> を開く | 手順 1 でログイン画面に移動し、「ログアウトしました。」が表示される。手順 2 でログイン画面に移動する。DB の `sessions` の該当の行の `deleted_at` に日時が入っている |
+| ST-authentication-026 | 正常系 | FR-AUTH-08 | 一般ユーザー A でログインしている | 1. トップバーの右の利用者のアイコンを押し、メニューの「ログアウト」を押す<br>2. <http://localhost:3000/dashboard> を開く | 手順 1 でログイン画面に移動し、「ログアウトしました。」が表示される。手順 2 でログイン画面に移動する。DB の `sessions` の該当の行の `deleted_at` に日時が入っている |
 | ST-authentication-027 | 画面遷移 | FR-AUTH-13 | ログインしていない | 1. <http://localhost:3000/dashboard> を開く<br>2. <http://localhost:3000/> を開く | 手順 1・2 とも、ログイン画面に移動する |
 | ST-authentication-028 | 状態遷移 | FR-AUTH-12 | `SESSION_IDLE_TIMEOUT_MINUTES=1`。一般ユーザー A でログインしている | 1. 何も操作せずに 1 分以上待つ<br>2. ダッシュボードを再読み込みする | ログイン画面に移動し、「一定時間操作がなかったため、ログアウトしました。もう一度ログインしてください。」が表示される |
 | ST-authentication-029 | 状態遷移 | FR-AUTH-12 | `SESSION_ABSOLUTE_TIMEOUT_HOURS=1`、`SESSION_IDLE_TIMEOUT_MINUTES=30`。一般ユーザー A でログインしている | 1. 20 分ごとにダッシュボードを再読み込みし、ログインから 1 時間たつまで続ける<br>2. 1 時間をすぎてから再読み込みする | 手順 1 の間はダッシュボードが表示される。手順 2 でログイン画面に移動し、ST-authentication-028 と同じメッセージが表示される |
@@ -115,6 +115,6 @@
 
 | No | 内容 | 回答 |
 | --- | --- | --- |
-| 1 | FR-AUTH-08 はトップバーのメニューからのログアウトを求めているが、トップバーは第 2 段階で作る。第 1 段階では仮のダッシュボードの「ログアウト」ボタンで確認する（ST-authentication-026）。第 2 段階でトップバーのメニューからの確認に直す想定でよいか | |
+| 1 | FR-AUTH-08 はトップバーのメニューからのログアウトを求めているが、トップバーは第 2 段階で作る。第 1 段階では仮のダッシュボードの「ログアウト」ボタンで確認する（ST-authentication-026）。第 2 段階でトップバーのメニューからの確認に直す想定でよいか（第 2 段階で、ST-authentication-026 をトップバーのメニューからの確認に直した） | |
 | 2 | ユーザーの登録の画面（第 3 段階）ができるまで、テスト用のユーザーは CLI の招待と DB の直接の変更で作る（前提条件）。この方法でよいか | |
 | 3 | ST-authentication-014（51 回の試行）・ST-authentication-022（3 分以上かかる）などは手作業の負担が大きい。同じ内容は自動テスト（backend の結合テスト）で確認しているため、システムテストでは省略してよいか | |

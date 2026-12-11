@@ -117,6 +117,7 @@ describe("MemoryRateLimiter", () => {
       mfaCode: 2,
       passwordResetRequest: 2,
       tokenUse: 2,
+      currentPassword: 2,
     });
     expect(limiter.hit("login", "1.1.1.1").allowed).toBe(true);
     expect(limiter.hit("login", "1.1.1.1").allowed).toBe(true);

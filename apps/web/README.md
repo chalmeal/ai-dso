@@ -22,7 +22,7 @@ Next.js（App Router）のフロントエンドです。backend にはサーバ�
 | コマンド | 内容 |
 | --- | --- |
 | `pnpm dev` | 開発モードで起動する（<http://localhost:3000>） |
-| `pnpm build` | ビルドする（`output: "standalone"`。静的ファイルも standalone の中にコピーする） |
+| `pnpm build` | ビルドする（`output: "standalone"`。静的ファイルと `public/` も standalone の中にコピーする。`content/releases/` は `next.config.ts` の `outputFileTracingIncludes` で含める） |
 | `pnpm start` | ビルドしたものを起動する（`.next/standalone/web/server.js`） |
 | `pnpm lint` / `pnpm typecheck` / `pnpm test` | ESLint / 型チェック / テスト |
 
@@ -32,6 +32,38 @@ Next.js（App Router）のフロントエンドです。backend にはサーバ�
 - セッショントークンは `__Host-session`、MFA の仮トークンは `__Host-mfa` の Cookie（`HttpOnly`・`Secure`・`SameSite=Lax`）にだけ入れ、画面の HTML・JavaScript には渡さない（ADR-018）。
 - [src/proxy.ts](src/proxy.ts) は、セッションの Cookie がないままログインが必要な画面を開いたら、ログイン画面に移動する。Cookie があるかだけを見る補助で、セッションが有効かは backend が確かめる。backend が 401 を返したら `/session/expired` で Cookie を消してログイン画面に移動する。
 - メールのリンク（招待・パスワード再発行）のトークンは URL のフラグメント（`#token=...`）で受け取り、読んだらアドレスバーから消す（ADR-021）。
+
+## 書体
+
+- 画面の書体は Noto Sans JP にそろえる（英字・数字も含む。[src/app/layout.tsx](src/app/layout.tsx) で読み込み、`globals.css` の `--font-sans` に指定する）。
+- `next/font/google` を使うため、**ビルドのときに fonts.googleapis.com に接続する**。取得したフォントはアプリから配信し、利用者のブラウザは Google に接続しない（ADR-024）。ビルドの環境から接続できない場合は、`next/font/local` にフォントのファイルを置く方法に替える。
+
+## アプリ名・アイコンの差し替え
+
+- アプリ名は設定 `APP_NAME`、トップバーのアイコンは [public/app-icon.svg](public/app-icon.svg) を差し替える（同じファイル名にする）。
+
+## リリース情報
+
+- [content/releases/](content/releases/) に、1 リリース 1 ファイルの Markdown で書く。ファイル名（拡張子を除く）が詳細の URL（`/settings/releases/{slug}`）になり、英小文字・数字・ハイフン・ドットだけを使える（例: `1.2.0.md`）。
+- 先頭に YAML（`---` で囲む）で、次の 3 項目だけを書く。ほかの項目・YAML のタグ・エイリアスは使えない。
+
+  ```markdown
+  ---
+  version: "1.2.0"
+  date: "2026-12-10"
+  title: 一覧に表示するタイトル
+  ---
+
+  本文（Markdown）
+  ```
+
+- 形式が不正なファイルは画面に出さず（ログに残す）、`pnpm test` で検出する（[test/releases.test.ts](test/releases.test.ts)）。
+- 本文の HTML は表示しない。リンクは `http`・`https` だけを許し、新しいタブで開く（`rel="noopener noreferrer"`）。画像は表示しない（[src/components/markdown.tsx](src/components/markdown.tsx)）。
+
+## 利用者のアイコン
+
+- 画面は backend を直接呼ばず、Route Handler `GET /avatars/{userId}`（[src/lib/avatar-proxy.ts](src/lib/avatar-proxy.ts)）がセッションの Cookie で backend から画像を取得して返す。画像の URL には更新日時（`?v=`）を付ける。
+- アップロードは Server Action で受け、backend に multipart で送る。Server Action のボディの上限は `next.config.ts` の `serverActions.bodySizeLimit`（`2mb`。画像は 1MB まで）。
 
 ## セキュリティヘッダー
 
@@ -55,24 +87,30 @@ Next.js（App Router）のフロントエンドです。backend にはサーバ�
   - `cn` は `cn` パッケージではなく、[src/lib/utils.ts](src/lib/utils.ts)（clsx + tailwind-merge）から読み込む。
   - `shadcn/tailwind.css` は import せず、使う部分を [src/app/shadcn.css](src/app/shadcn.css) に写している。
   - sonner は next-themes を使わない（ダークモードは対象外）。
+  - [src/hooks/use-mobile.ts](src/hooks/use-mobile.ts) は、effect の中で state を変える生成コードを `useSyncExternalStore` で書き直している（ESLint の `react-hooks/set-state-in-effect`）。
+  - Sidebar の開閉の Cookie（`sidebar_state`）に `SameSite=Lax; Secure` を付けている。Sidebar の Tooltip のため、共通レイアウトを `TooltipProvider` で囲む。
 - CLI がほかの依存を追加しようとしたら、計画の依存の表にあるかを確かめる。
 
 ## ディレクトリ・ファイル一覧
 
 | パス | 説明 |
 | --- | --- |
-| [src/app/](src/app/) | 画面。`(public)/` はログイン前の画面（ログイン、多要素認証、パスワード再発行の申請・再設定、初回パスワード設定）、`(app)/` はログイン後の画面（ダッシュボード）、`session/expired/` はセッションが無効なときの移動先。`globals.css`・`shadcn.css` はスタイル |
-| [src/components/](src/components/) | 共通の部品。`ui/` は shadcn/ui のコンポーネント |
+| [src/app/](src/app/) | 画面。`(public)/` はログイン前の画面（ログイン、多要素認証、パスワード再発行の申請・再設定、初回パスワード設定）、`(app)/` はログイン後の画面（共通レイアウト、ダッシュボード、個人設定の基本情報・セキュリティ・リリース情報）、`avatars/` は利用者のアイコンの画像、`session/expired/` はセッションが無効なときの移動先。`globals.css`・`shadcn.css` はスタイル |
+| [src/components/](src/components/) | 共通の部品。`app/` は共通レイアウトの部品（サイドバー、アイコンのメニュー、個人設定・管理者設定の画面の中のメニュー）、`ui/` は shadcn/ui のコンポーネント |
+| [src/hooks/](src/hooks/) | React のフック（shadcn/ui の Sidebar が使う画面幅の判定） |
 | [src/proxy.ts](src/proxy.ts) | リクエストの前の処理（CSP の nonce、ログインしていないときの移動） |
 | [src/config.ts](src/config.ts) | サーバー側の設定モジュール |
 | [src/instrumentation.ts](src/instrumentation.ts) | 起動時の処理（Node.js ランタイムのときだけ instrumentation-node.ts を読み込む） |
 | [src/instrumentation-node.ts](src/instrumentation-node.ts) | 起動時の設定の検証（Node.js ランタイム専用） |
 | [src/lib/backend.ts](src/lib/backend.ts) | backend を呼び出すクライアント（サーバー側だけ） |
 | [src/lib/session.ts](src/lib/session.ts) | セッションの Cookie の読み書きと、利用者の情報を付けた backend の呼び出し |
-| [src/lib/me.ts](src/lib/me.ts) | ログイン中のユーザーの情報（`GET /me`） |
-| [src/lib/](src/lib/) | そのほか（CSP、クライアントの IP アドレス、Cookie の名前、画面のパスの分類、メッセージ、入力チェック） |
+| [src/lib/me.ts](src/lib/me.ts) | ログイン中のユーザーの情報（`GET /me`）。1 回のリクエストの中では結果を使い回す |
+| [src/lib/releases.ts](src/lib/releases.ts) | リリース情報の Markdown の読み込み |
+| [src/lib/](src/lib/) | そのほか（CSP、クライアントの IP アドレス、Cookie の名前、画面のパスの分類、メッセージ、入力チェック、日時の表示、アイコンの画像） |
 | [src/lib/logger.ts](src/lib/logger.ts) | サーバー側の構造化ログ |
-| [next.config.ts](next.config.ts) | Next.js の設定（standalone、セキュリティヘッダー） |
+| [next.config.ts](next.config.ts) | Next.js の設定（standalone、セキュリティヘッダー、Server Action のボディの上限） |
+| [content/releases/](content/releases/) | リリース情報の Markdown |
+| [public/](public/) | そのまま配信するファイル（トップバーのアプリのアイコン） |
 | [components.json](components.json) | shadcn/ui の CLI の設定 |
 | [postcss.config.mjs](postcss.config.mjs) | PostCSS の設定（Tailwind CSS） |
 | [AGENTS.md](AGENTS.md) | `next dev` が自動で作る AI エージェント向けの Next.js の注意書き（手で編集しない） |

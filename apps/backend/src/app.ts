@@ -19,9 +19,13 @@ import {
 } from "./routes/passwords.js";
 import { publicSettingsRoute } from "./routes/public-settings.js";
 import { sessionsRoute } from "./routes/sessions.js";
+import { usersRoute } from "./routes/users.js";
 
 /** JSON のボディの上限（アイコンのアップロードは、そのルートで別に上限を決める） */
 const JSON_BODY_LIMIT_BYTES = 64 * 1024;
+
+/** 共通の上限の対象にしないリクエスト（ルートで別の上限を決めているもの） */
+const ownBodyLimit = (method: string, path: string) => method === "PUT" && path === "/me/avatar";
 
 export function createApp(deps: AppDependencies) {
   const { config, logger } = deps;
@@ -33,14 +37,13 @@ export function createApp(deps: AppDependencies) {
   const allowedOrigins = new Set(config.CORS_ALLOWED_ORIGINS);
   app.use(cors({ origin: (origin) => (allowedOrigins.has(origin) ? origin : null) }));
   app.use(clientInfo(config.TRUST_CLIENT_IP_HEADER));
-  app.use(
-    bodyLimit({
-      maxSize: JSON_BODY_LIMIT_BYTES,
-      onError: () => {
-        throw new AppError("PAYLOAD_TOO_LARGE");
-      },
-    }),
-  );
+  const jsonBodyLimit = bodyLimit({
+    maxSize: JSON_BODY_LIMIT_BYTES,
+    onError: () => {
+      throw new AppError("PAYLOAD_TOO_LARGE");
+    },
+  });
+  app.use((c, next) => (ownBodyLimit(c.req.method, c.req.path) ? next() : jsonBodyLimit(c, next)));
 
   app.route("/health", healthRoute(deps.ping, logger));
   app.route("/public-settings", publicSettingsRoute(deps));
@@ -51,6 +54,7 @@ export function createApp(deps: AppDependencies) {
   app.route("/password-resets", passwordResetsRoute(deps));
   app.route("/invitation-acceptances", invitationAcceptancesRoute(deps));
   app.route("/me", meRoute(deps));
+  app.route("/users", usersRoute(deps));
 
   app.notFound((c) => c.json(errorBody("NOT_FOUND"), errorStatus.NOT_FOUND));
 
