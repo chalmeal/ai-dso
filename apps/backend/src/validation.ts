@@ -28,3 +28,17 @@ export function jsonBody<T extends z.ZodType>(schema: T) {
     if (!result.success) throw validationError(toIssues(result.error));
   });
 }
+
+/** クエリパラメータを検証する */
+export function queryParams<T extends z.ZodType>(schema: T) {
+  return zValidator("query", schema, (result) => {
+    if (!result.success) throw validationError(toIssues(result.error));
+  });
+}
+
+/** パスのパラメータを検証する */
+export function pathParams<T extends z.ZodType>(schema: T) {
+  return zValidator("param", schema, (result) => {
+    if (!result.success) throw validationError(toIssues(result.error));
+  });
+}

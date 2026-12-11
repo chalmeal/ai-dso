@@ -1,12 +1,13 @@
 // 認証の API の結合テスト（PostgreSQL を使う）。DATABASE_URL・MIGRATION_DATABASE_URL がない環境では実行しない。
 // 監査ログはアプリ用の DB ユーザーでは消せない（REVOKE 済み）ため、片付けはマイグレーション用のユーザーで行う。
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { minutes, hours } from "../src/auth/constants.js";
+import { days, minutes, hours } from "../src/auth/constants.js";
 import { generateToken, generateUserId, hashToken } from "../src/auth/crypto.js";
 import { hashPassword, verifyPassword } from "../src/auth/password.js";
+import { LOCK_KEY, MESSAGES, runCleanup } from "../src/batch/cleanup-expired-auth-data.js";
 import { createPrismaClient } from "../src/db.js";
 import type { MailMessage } from "../src/mail/mailer.js";
-import { testApp, testClock } from "./helpers.js";
+import { memoryLogger, testApp, testClock } from "./helpers.js";
 
 const databaseUrl = process.env.DATABASE_URL;
 const migrationUrl = process.env.MIGRATION_DATABASE_URL;
@@ -20,12 +21,12 @@ describe.skipIf(!databaseUrl || !migrationUrl)("認証 API（結合テスト）"
   let passwordHash: string;
 
   beforeEach(async () => {
-    await admin.$executeRaw`TRUNCATE "audit_logs", "mfa_challenges", "auth_tokens", "sessions", "users" RESTART IDENTITY CASCADE`;
+    await admin.$executeRaw`TRUNCATE "audit_logs", "event_logs", "mfa_challenges", "auth_tokens", "sessions", "users" RESTART IDENTITY CASCADE`;
     passwordHash ??= await hashPassword(PASSWORD);
   });
 
   afterAll(async () => {
-    await admin.$executeRaw`TRUNCATE "audit_logs", "mfa_challenges", "auth_tokens", "sessions", "users" RESTART IDENTITY CASCADE`;
+    await admin.$executeRaw`TRUNCATE "audit_logs", "event_logs", "mfa_challenges", "auth_tokens", "sessions", "users" RESTART IDENTITY CASCADE`;
     await prisma.$disconnect();
     await admin.$disconnect();
   });
@@ -33,6 +34,8 @@ describe.skipIf(!databaseUrl || !migrationUrl)("認証 API（結合テスト）"
   async function createUser(
     overrides: {
       email?: string;
+      name?: string;
+      role?: string;
       status?: string;
       isMfaEnabled?: boolean;
       withPassword?: boolean;
@@ -43,8 +46,8 @@ describe.skipIf(!databaseUrl || !migrationUrl)("認証 API（結合テスト）"
       data: {
         userId: generateUserId(),
         email: overrides.email ?? "taro@example.com",
-        name: "山田 太郎",
-        role: "normal",
+        name: overrides.name ?? "山田 太郎",
+        role: overrides.role ?? "normal",
         status,
         passwordHash: overrides.withPassword === false ? null : passwordHash,
         isMfaEnabled: overrides.isMfaEnabled ?? false,
@@ -961,6 +964,556 @@ describe.skipIf(!databaseUrl || !migrationUrl)("認証 API（結合テスト）"
       }
       const saved = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
       expect(saved.isMfaEnabled).toBe(true);
+    });
+  });
+
+  describe("管理者設定（/users・/audit-logs・/event-logs）", () => {
+    const errorCode = async (res: Response) =>
+      ((await res.json()) as { error: { code: string } }).error.code;
+
+    interface UserBody {
+      id: string;
+      name: string;
+      email: string;
+      role: string;
+      status: string;
+    }
+
+    /** 管理者（または一般利用者）でログインし、API を呼ぶ関数を返す */
+    async function loginAs(role: "admin" | "normal" = "admin", email = "admin@example.com") {
+      const user = await createUser({
+        email,
+        role,
+        name: role === "admin" ? "管理 花子" : "一般 次郎",
+      });
+      const ctx = setup();
+      const res = await ctx.post("/sessions", { email, password: PASSWORD });
+      const { sessionToken } = (await res.json()) as { sessionToken: string };
+      ctx.mail.sent.length = 0;
+      const send = (method: string, path: string, body?: unknown) =>
+        ctx.app.request(path, {
+          method,
+          headers: {
+            Authorization: `Bearer ${sessionToken}`,
+            "Content-Type": "application/json",
+            "X-Client-IP": "192.0.2.10",
+          },
+          ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        });
+      return { ...ctx, user, sessionToken, send };
+    }
+
+    describe("ユーザーの登録（POST /users）", () => {
+      it("招待中のユーザーを作り、招待メールを送り、監査ログに記録する", async () => {
+        const { send, mail } = await loginAs();
+        const res = await send("POST", "/users", {
+          name: " 佐藤 一郎 ",
+          email: " Ichiro@Example.com ",
+          role: "normal",
+        });
+        expect(res.status).toBe(201);
+        const body = (await res.json()) as { user: UserBody; invitationEmailSent: boolean };
+        expect(body.invitationEmailSent).toBe(true);
+        expect(body.user).toMatchObject({
+          name: "佐藤 一郎",
+          email: "ichiro@example.com",
+          role: "normal",
+          status: "invited",
+        });
+        expect(body.user).not.toHaveProperty("passwordHash");
+        expect(mail.sent).toHaveLength(1);
+        expect(mail.sent[0]?.to).toBe("ichiro@example.com");
+        expect(tokenFrom(mail.sent[0])).not.toBe("");
+
+        const created = await prisma.user.findFirstOrThrow({ where: { userId: body.user.id } });
+        expect(created.passwordHash).toBeNull();
+        const tokens = await prisma.authToken.findMany({ where: { userId: created.id } });
+        expect(tokens.map((t) => t.purpose)).toEqual(["invitation"]);
+
+        const log = (await auditLogs()).at(-1);
+        expect(log).toMatchObject({
+          action: "user_creation",
+          result: "success",
+          targetType: "user",
+          targetId: body.user.id,
+          detail: { role: "normal" },
+        });
+      });
+
+      it("使われているメールアドレスは 409、入力の誤りは 400", async () => {
+        const { send } = await loginAs();
+        await createUser({ email: "taken@example.com" });
+        const dup = await send("POST", "/users", {
+          name: "重複",
+          email: "TAKEN@example.com",
+          role: "normal",
+        });
+        expect(dup.status).toBe(409);
+        expect(await errorCode(dup)).toBe("EMAIL_ALREADY_USED");
+        for (const body of [
+          { name: "", email: "a@example.com", role: "normal" },
+          { name: "x".repeat(51), email: "a@example.com", role: "normal" },
+          { name: "名前", email: "not-an-email", role: "normal" },
+          { name: "名前", email: "a@example.com", role: "owner" },
+          { name: "名前", email: "a@example.com", role: "normal", status: "active" },
+        ]) {
+          expect((await send("POST", "/users", body)).status).toBe(400);
+        }
+      });
+
+      it("招待メールを送れなくても登録し、invitationEmailSent を false で返す", async () => {
+        const { send, mail } = await loginAs();
+        mail.state.fail = true;
+        const res = await send("POST", "/users", {
+          name: "佐藤 一郎",
+          email: "ichiro@example.com",
+          role: "admin",
+        });
+        expect(res.status).toBe(201);
+        expect(await res.json()).toMatchObject({ invitationEmailSent: false });
+        expect(await prisma.user.count({ where: { email: "ichiro@example.com" } })).toBe(1);
+      });
+    });
+
+    describe("認可", () => {
+      it("一般利用者は管理者の API を使えない（403）。未ログインは 401", async () => {
+        const { send } = await loginAs("normal", "normal@example.com");
+        const other = await createUser({ email: "other@example.com" });
+        for (const res of [
+          await send("GET", "/users"),
+          await send("POST", "/users", { name: "x", email: "x@example.com", role: "admin" }),
+          await send("GET", `/users/${other.userId}`),
+          await send("PATCH", `/users/${other.userId}`, { role: "admin" }),
+          await send("POST", `/users/${other.userId}/invitations`),
+          await send("GET", "/audit-logs"),
+          await send("GET", "/event-logs"),
+        ]) {
+          expect(res.status).toBe(403);
+          expect(await errorCode(res)).toBe("PERMISSION_DENIED");
+        }
+        const saved = await prisma.user.findUniqueOrThrow({ where: { id: other.id } });
+        expect(saved.role).toBe("normal");
+
+        const { get } = setup();
+        expect((await get("/users")).status).toBe(401);
+        expect((await get("/audit-logs")).status).toBe(401);
+      });
+    });
+
+    describe("ユーザーの一覧（GET /users）", () => {
+      it("名前・メールアドレスの部分一致、ロール・状態で絞り込み、ページングする", async () => {
+        const { send } = await loginAs();
+        await createUser({ email: "suzuki@example.com", name: "鈴木 一郎" });
+        await createUser({ email: "tanaka@example.com", name: "田中 二郎", status: "disabled" });
+        await createUser({ email: "100%_user@example.com", name: "記号 太郎" });
+
+        const all = (await (await send("GET", "/users?perPage=2")).json()) as {
+          items: UserBody[];
+          totalCount: number;
+          page: number;
+          perPage: number;
+        };
+        expect(all).toMatchObject({ totalCount: 4, page: 1, perPage: 2 });
+        expect(all.items).toHaveLength(2);
+
+        const byName = (await (await send("GET", "/users?q=%E9%88%B4%E6%9C%A8")).json()) as {
+          items: UserBody[];
+        };
+        expect(byName.items.map((u) => u.email)).toEqual(["suzuki@example.com"]);
+
+        const byStatus = (await (await send("GET", "/users?status=disabled")).json()) as {
+          items: UserBody[];
+        };
+        expect(byStatus.items.map((u) => u.email)).toEqual(["tanaka@example.com"]);
+
+        const byRole = (await (await send("GET", "/users?role=admin")).json()) as {
+          items: UserBody[];
+        };
+        expect(byRole.items.map((u) => u.email)).toEqual(["admin@example.com"]);
+
+        // % と _ はワイルドカードではなく文字として扱う
+        const percent = (await (await send("GET", "/users?q=%25")).json()) as {
+          items: UserBody[];
+        };
+        expect(percent.items.map((u) => u.email)).toEqual(["100%_user@example.com"]);
+        const underscore = (await (await send("GET", "/users?q=0_u")).json()) as {
+          items: UserBody[];
+        };
+        expect(underscore.items).toHaveLength(0);
+
+        const byNameAsc = (await (await send("GET", "/users?sort=name")).json()) as {
+          items: UserBody[];
+        };
+        expect(byNameAsc.items).toHaveLength(4);
+
+        for (const query of ["page=0", "perPage=101", "sort=email", "role=owner", "status=x"]) {
+          expect((await send("GET", `/users?${query}`)).status).toBe(400);
+        }
+      });
+
+      it("ユーザーの詳細を返す。ない・形式が違う ID は 404・400", async () => {
+        const { send, user } = await loginAs();
+        const res = await send("GET", `/users/${user.userId}`);
+        expect(await res.json()).toMatchObject({ id: user.userId, role: "admin" });
+        expect((await send("GET", `/users/${generateUserId()}`)).status).toBe(404);
+        expect((await send("GET", "/users/INVALID")).status).toBe(400);
+      });
+    });
+
+    describe("ユーザーの更新（PATCH /users/{userId}）", () => {
+      it("ロールを変えるとセッションを失効し、監査ログに変更前後を記録する", async () => {
+        const { send } = await loginAs();
+        const target = await createUser({ email: "target@example.com" });
+        const other = setup();
+        const login = await other.post("/sessions", { email: target.email, password: PASSWORD });
+        const { sessionToken } = (await login.json()) as { sessionToken: string };
+
+        const res = await send("PATCH", `/users/${target.userId}`, {
+          role: "admin",
+          name: "新しい名前",
+        });
+        expect(res.status).toBe(200);
+        expect(await res.json()).toMatchObject({
+          user: { role: "admin", name: "新しい名前" },
+          invitationEmailSent: false,
+        });
+        expect((await other.get("/me", sessionToken)).status).toBe(401);
+        const log = (await auditLogs()).at(-1);
+        expect(log).toMatchObject({
+          action: "user_update",
+          targetId: target.userId,
+          detail: {
+            changedFields: ["name", "role"],
+            before: { role: "normal" },
+            after: { role: "admin" },
+          },
+        });
+        // メールアドレス・ユーザー名の値は監査ログに入れない
+        expect(JSON.stringify(log?.detail)).not.toContain("新しい名前");
+      });
+
+      it("無効にするとセッションと未使用のトークンを無効にし、有効に戻せる", async () => {
+        const { send } = await loginAs();
+        const target = await createUser({ email: "target@example.com" });
+        await prisma.authToken.create({
+          data: {
+            userId: target.id,
+            purpose: "password_reset",
+            tokenHash: hashToken(generateToken()),
+            expiresAt: new Date(Date.now() + hours(1)),
+          },
+        });
+        const disable = await send("PATCH", `/users/${target.userId}`, { status: "disabled" });
+        expect(await disable.json()).toMatchObject({ user: { status: "disabled" } });
+        expect(
+          await prisma.authToken.count({ where: { userId: target.id, deletedAt: null } }),
+        ).toBe(0);
+        expect((await auditLogs()).at(-1)?.detail).toMatchObject({
+          changedFields: ["status"],
+          before: { status: "active" },
+          after: { status: "disabled" },
+        });
+
+        const enable = await send("PATCH", `/users/${target.userId}`, { status: "active" });
+        expect(await enable.json()).toMatchObject({
+          user: { status: "active" },
+          invitationEmailSent: false,
+        });
+      });
+
+      it("パスワードのない無効のユーザーを有効に戻すと、招待中にして招待を送り直す", async () => {
+        const { send, mail } = await loginAs();
+        const target = await createUser({
+          email: "target@example.com",
+          status: "disabled",
+          withPassword: false,
+        });
+        const res = await send("PATCH", `/users/${target.userId}`, { status: "active" });
+        expect(await res.json()).toMatchObject({
+          user: { status: "invited" },
+          invitationEmailSent: true,
+        });
+        expect(mail.sent.map((m) => m.to)).toEqual(["target@example.com"]);
+      });
+
+      it("招待中のユーザーを有効にはできない（409）", async () => {
+        const { send } = await loginAs();
+        const target = await createUser({
+          email: "target@example.com",
+          status: "invited",
+          withPassword: false,
+        });
+        const res = await send("PATCH", `/users/${target.userId}`, { status: "active" });
+        expect(res.status).toBe(409);
+        expect(await errorCode(res)).toBe("INVALID_STATUS_TRANSITION");
+      });
+
+      it("メールアドレスを変えると、元のアドレスに通知し、セッションを失効する", async () => {
+        const { send, mail } = await loginAs();
+        const target = await createUser({ email: "old@example.com" });
+        await createUser({ email: "used@example.com" });
+
+        const dup = await send("PATCH", `/users/${target.userId}`, { email: "used@example.com" });
+        expect(dup.status).toBe(409);
+        expect(await errorCode(dup)).toBe("EMAIL_ALREADY_USED");
+
+        const res = await send("PATCH", `/users/${target.userId}`, { email: "New@Example.com" });
+        expect(await res.json()).toMatchObject({ user: { email: "new@example.com" } });
+        expect(mail.sent.map((m) => m.to)).toEqual(["old@example.com"]);
+        expect(mail.sent[0]?.text).not.toContain("new@example.com");
+        const log = (await auditLogs()).at(-1);
+        expect(log?.detail).toEqual({ changedFields: ["email"] });
+      });
+
+      it("招待中のユーザーのメールアドレスを変えると、新しいアドレスに招待を送り直す", async () => {
+        const { send, mail } = await loginAs();
+        const target = await createUser({
+          email: "old@example.com",
+          status: "invited",
+          withPassword: false,
+        });
+        const res = await send("PATCH", `/users/${target.userId}`, { email: "new@example.com" });
+        expect(await res.json()).toMatchObject({ invitationEmailSent: true });
+        expect(mail.sent.map((m) => m.to).sort()).toEqual(["new@example.com", "old@example.com"]);
+        const tokens = await prisma.authToken.findMany({
+          where: { userId: target.id, deletedAt: null },
+        });
+        expect(tokens).toHaveLength(1);
+      });
+
+      it("自分のロールの変更と無効化はできない（409）。名前は変えられる", async () => {
+        const { send, user } = await loginAs();
+        for (const body of [{ role: "normal" }, { status: "disabled" }]) {
+          const res = await send("PATCH", `/users/${user.userId}`, body);
+          expect(res.status).toBe(409);
+          expect(await errorCode(res)).toBe("SELF_MODIFICATION_FORBIDDEN");
+        }
+        const res = await send("PATCH", `/users/${user.userId}`, { name: "改名 花子" });
+        expect(res.status).toBe(200);
+      });
+
+      it("空のボディ・知らない項目は 400", async () => {
+        const { send } = await loginAs();
+        const target = await createUser({ email: "target@example.com" });
+        expect((await send("PATCH", `/users/${target.userId}`, {})).status).toBe(400);
+        expect((await send("PATCH", `/users/${target.userId}`, { passwordHash: "x" })).status).toBe(
+          400,
+        );
+        expect((await send("PATCH", `/users/${target.userId}`, { status: "invited" })).status).toBe(
+          400,
+        );
+      });
+    });
+
+    describe("招待の再送（POST /users/{userId}/invitations）", () => {
+      it("前の招待のトークンを無効にして送り直す。招待中でなければ 409", async () => {
+        const { send, mail } = await loginAs();
+        const target = await createUser({
+          email: "target@example.com",
+          status: "invited",
+          withPassword: false,
+        });
+        await send("POST", `/users/${target.userId}/invitations`);
+        const res = await send("POST", `/users/${target.userId}/invitations`);
+        expect(res.status).toBe(201);
+        expect(await res.json()).toMatchObject({ invitationEmailSent: true });
+        expect(mail.sent).toHaveLength(2);
+        expect(
+          await prisma.authToken.count({ where: { userId: target.id, deletedAt: null } }),
+        ).toBe(1);
+        expect((await auditLogs()).at(-1)).toMatchObject({ action: "invitation_resend" });
+
+        const active = await createUser({ email: "active@example.com" });
+        const conflict = await send("POST", `/users/${active.userId}/invitations`);
+        expect(conflict.status).toBe(409);
+        expect(await errorCode(conflict)).toBe("USER_NOT_INVITED");
+
+        mail.state.fail = true;
+        const failed = await send("POST", `/users/${target.userId}/invitations`);
+        expect(failed.status).toBe(500);
+      });
+    });
+
+    describe("監査ログの一覧（GET /audit-logs）", () => {
+      it("新しい順に返し、操作者・操作・結果・期間で絞り込む", async () => {
+        const { send, user, clock } = await loginAs();
+        await send("POST", "/users", {
+          name: "佐藤 一郎",
+          email: "ichiro@example.com",
+          role: "normal",
+        });
+
+        // 期間の終了（既定は現在）は含まないため、時計を進めてから取得する
+        clock.advance(1000);
+        const res = await send("GET", "/audit-logs");
+        expect(res.status).toBe(200);
+        const body = (await res.json()) as {
+          items: { id: string; action: string; actor: { id: string; name: string } | null }[];
+          totalCount: number;
+        };
+        expect(body.totalCount).toBe(2);
+        expect(body.items.map((i) => i.action)).toEqual(["user_creation", "login"]);
+        expect(body.items[0]?.actor).toEqual({
+          id: user.userId,
+          name: "管理 花子",
+          hasAvatar: false,
+        });
+
+        const filtered = (await (
+          await send("GET", `/audit-logs?actorUserId=${user.userId}&action=login&result=success`)
+        ).json()) as { totalCount: number };
+        expect(filtered.totalCount).toBe(1);
+
+        const past = new Date(Date.now() - days(30)).toISOString();
+        const pastEnd = new Date(Date.now() - days(29)).toISOString();
+        const empty = (await (
+          await send("GET", `/audit-logs?from=${past}&to=${pastEnd}`)
+        ).json()) as { totalCount: number };
+        expect(empty.totalCount).toBe(0);
+      });
+
+      it("期間が 366 日を超える・終了が開始より前・不明な操作は 400", async () => {
+        const { send } = await loginAs();
+        const now = Date.now();
+        const iso = (ms: number) => new Date(ms).toISOString();
+        for (const query of [
+          `from=${iso(now - days(367))}&to=${iso(now)}`,
+          `from=${iso(now)}&to=${iso(now - 1000)}`,
+          "action=drop_table",
+          "from=2026-12-01",
+          "actorUserId=ABC",
+        ]) {
+          const res = await send("GET", `/audit-logs?${query}`);
+          expect(res.status).toBe(400);
+        }
+        expect(
+          (await send("GET", `/audit-logs?from=${iso(now - days(366))}&to=${iso(now)}`)).status,
+        ).toBe(200);
+      });
+    });
+
+    describe("期限切れの認証データの削除（バッチ）とイベントログ", () => {
+      it("保存期間を過ぎた行だけを消し、イベントログに件数を記録する", async () => {
+        const user = await createUser();
+        const now = new Date();
+        const old = new Date(now.getTime() - days(8));
+        const recent = new Date(now.getTime() - days(1));
+        const session = (expiresAt: Date, deletedAt: Date | null = null) =>
+          prisma.session.create({
+            data: {
+              userId: user.id,
+              tokenHash: hashToken(generateToken()),
+              expiresAt,
+              // 作成日時は期限・削除日時より前にする（チェック制約）
+              createdAt: new Date(old.getTime() - hours(12)),
+              lastAccessedAt: new Date(old.getTime() - hours(12)),
+              deletedAt,
+            },
+          });
+        const expired = await session(old);
+        await session(new Date(now.getTime() + hours(1)), old);
+        await session(new Date(now.getTime() + hours(1)), recent);
+        await session(new Date(now.getTime() + hours(1)));
+        await prisma.mfaChallenge.create({
+          data: {
+            userId: user.id,
+            purpose: "login",
+            challengeTokenHash: hashToken(generateToken()),
+            codeHmac: hashToken("123456"),
+            codeExpiresAt: old,
+            expiresAt: old,
+          },
+        });
+        for (const data of [
+          { expiresAt: old },
+          { expiresAt: new Date(now.getTime() + hours(1)), usedAt: old },
+          { expiresAt: new Date(now.getTime() + hours(1)), usedAt: recent },
+        ]) {
+          await prisma.authToken.create({
+            data: {
+              userId: user.id,
+              purpose: "password_reset",
+              tokenHash: hashToken(generateToken()),
+              createdAt: new Date(old.getTime() - hours(1)),
+              ...data,
+            },
+          });
+        }
+
+        const { logger } = memoryLogger();
+        const ok = await runCleanup({ prisma, logger, now: () => new Date(), batchSize: 1 });
+        expect(ok).toBe(true);
+        expect(await prisma.session.count()).toBe(2);
+        expect(await prisma.session.findUnique({ where: { id: expired.id } })).toBeNull();
+        expect(await prisma.mfaChallenge.count()).toBe(0);
+        expect(await prisma.authToken.count()).toBe(1);
+
+        const event = await prisma.eventLog.findFirstOrThrow();
+        expect(event).toMatchObject({
+          eventType: "batch",
+          name: "cleanup-expired-auth-data",
+          status: "succeeded",
+          message: "セッション 2 件、確認コード 1 件、トークン 2 件を削除しました",
+          detail: { sessions: 2, mfaChallenges: 1, authTokens: 2 },
+        });
+        expect(event.finishedAt).not.toBeNull();
+
+        // イベントログの一覧の API で見られる
+        const { send } = await loginAs();
+        const res = await send("GET", "/event-logs?eventType=batch&status=succeeded");
+        const body = (await res.json()) as {
+          items: { id: string; name: string }[];
+          totalCount: number;
+        };
+        expect(body.totalCount).toBe(1);
+        expect(body.items[0]).toMatchObject({
+          id: event.id.toString(),
+          name: "cleanup-expired-auth-data",
+        });
+        expect((await send("GET", "/event-logs?status=done")).status).toBe(400);
+      });
+
+      it("ほかのプロセスが実行中なら、何も消さずに失敗を記録する", async () => {
+        const user = await createUser();
+        await prisma.mfaChallenge.create({
+          data: {
+            userId: user.id,
+            purpose: "login",
+            challengeTokenHash: hashToken(generateToken()),
+            codeHmac: hashToken("123456"),
+            codeExpiresAt: new Date(Date.now() - days(8)),
+            expiresAt: new Date(Date.now() - days(8)),
+          },
+        });
+        const { logger } = memoryLogger();
+        let ok = true;
+        await admin.$transaction(async (tx) => {
+          await tx.$executeRaw`SELECT pg_advisory_xact_lock(${LOCK_KEY})`;
+          ok = await runCleanup({ prisma, logger, now: () => new Date() });
+        });
+        expect(ok).toBe(false);
+        expect(await prisma.mfaChallenge.count()).toBe(1);
+        expect(await prisma.eventLog.findFirstOrThrow()).toMatchObject({
+          status: "failed",
+          message: MESSAGES.locked,
+        });
+      });
+
+      it("タイムアウトを過ぎたら止めて、失敗を記録する", async () => {
+        const { logger } = memoryLogger();
+        const clock = testClock(new Date());
+        const now = () => {
+          const value = clock.now();
+          clock.advance(minutes(6));
+          return value;
+        };
+        const ok = await runCleanup({ prisma, logger, now });
+        expect(ok).toBe(false);
+        expect(await prisma.eventLog.findFirstOrThrow()).toMatchObject({
+          status: "failed",
+          message: MESSAGES.timeout,
+        });
+      });
     });
   });
 });

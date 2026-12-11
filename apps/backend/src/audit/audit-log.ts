@@ -2,22 +2,26 @@
 // パスワード・トークン・確認コード・パスワードハッシュは、どの項目にも入れない。
 import type { Prisma } from "../generated/prisma/client.js";
 
-export type AuditAction =
-  | "login"
-  | "mfa_verification"
-  | "logout"
-  | "password_reset_request"
-  | "password_reset"
-  | "invitation_acceptance"
-  | "profile_update"
-  | "avatar_update"
-  | "avatar_deletion"
-  | "password_change"
-  | "mfa_enable"
-  | "mfa_disable"
-  | "user_creation"
-  | "user_update"
-  | "invitation_resend";
+/** 操作の種類（audit_logs のチェック制約と同じ値） */
+export const AUDIT_ACTIONS = [
+  "login",
+  "mfa_verification",
+  "logout",
+  "password_reset_request",
+  "password_reset",
+  "invitation_acceptance",
+  "profile_update",
+  "avatar_update",
+  "avatar_deletion",
+  "password_change",
+  "mfa_enable",
+  "mfa_disable",
+  "user_creation",
+  "user_update",
+  "invitation_resend",
+] as const;
+
+export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
 export interface AuditEntry {
   /** 操作したユーザー（users.id。内部の id）。特定できないときは null */

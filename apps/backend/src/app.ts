@@ -9,6 +9,8 @@ import { AppError, codeFromStatus, errorBody, errorStatus } from "./errors.js";
 import { serializeError } from "./logger.js";
 import { clientInfo } from "./middleware/client-info.js";
 import { requestLogger } from "./middleware/request-logger.js";
+import { auditLogsRoute } from "./routes/audit-logs.js";
+import { eventLogsRoute } from "./routes/event-logs.js";
 import { healthRoute } from "./routes/health.js";
 import { meRoute } from "./routes/me.js";
 import { mfaCodesRoute, mfaVerificationsRoute } from "./routes/mfa.js";
@@ -55,6 +57,8 @@ export function createApp(deps: AppDependencies) {
   app.route("/invitation-acceptances", invitationAcceptancesRoute(deps));
   app.route("/me", meRoute(deps));
   app.route("/users", usersRoute(deps));
+  app.route("/audit-logs", auditLogsRoute(deps));
+  app.route("/event-logs", eventLogsRoute(deps));
 
   app.notFound((c) => c.json(errorBody("NOT_FOUND"), errorStatus.NOT_FOUND));
 

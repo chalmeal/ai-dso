@@ -39,3 +39,15 @@ export function invitationMail(
     text: `${sanitizeLine(name)} さん\n\n${MAIL_APP_NAME} に招待されました。次のリンクからパスワードを設定すると、ログインできるようになります。\n\n${url}\n\nこのリンクの有効期限は ${ttlHours} 時間で、1 回だけ使えます。期限が切れたときは、管理者に招待の再送を依頼してください。${footer}`,
   };
 }
+
+/**
+ * メールアドレスが管理者に変えられたことを、変更前のメールアドレスに知らせる（乗っ取りに気付けるようにする）。
+ * 新しいメールアドレスは本文に書かない。
+ */
+export function emailChangedMail(to: string, name: string): MailMessage {
+  return {
+    to,
+    subject: `【${MAIL_APP_NAME}】メールアドレスの変更`,
+    text: `${sanitizeLine(name)} さん\n\n${MAIL_APP_NAME} のアカウントのメールアドレスが、管理者によって変更されました。このメールアドレスでは、今後ログインできません。\n\n心当たりがない場合は、管理者に連絡してください。${footer}`,
+  };
+}

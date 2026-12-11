@@ -20,24 +20,24 @@ datasource db {
 
 // docs/spec/db/tables/users.md
 model User {
-  id                 BigInt    @id @default(autoincrement())
-  userId             String    @unique(map: "uq_users_user_id") @map("user_id") @db.VarChar(20)
+  id                BigInt    @id @default(autoincrement())
+  userId            String    @unique(map: "uq_users_user_id") @map("user_id") @db.VarChar(20)
   // 一意制約 uq_users_email は削除されていない行だけを対象にする部分インデックス（マイグレーションの SQL）
-  email              String    @db.VarChar(254)
-  name               String    @db.VarChar(50)
-  role               String    @db.VarChar(20)
-  status             String    @default("invited") @db.VarChar(20)
-  passwordHash       String?   @map("password_hash") @db.VarChar(255)
-  passwordChangedAt  DateTime? @map("password_changed_at") @db.Timestamptz(3)
-  isMfaEnabled       Boolean   @default(false) @map("is_mfa_enabled")
-  failedLoginCount   Int       @default(0) @map("failed_login_count")
-  lockedUntil        DateTime? @map("locked_until") @db.Timestamptz(3)
-  lastLoginAt        DateTime? @map("last_login_at") @db.Timestamptz(3)
-  avatarImage        Bytes?    @map("avatar_image")
-  avatarContentType  String?   @map("avatar_content_type") @db.VarChar(20)
-  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt          DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
-  deletedAt          DateTime? @map("deleted_at") @db.Timestamptz(3)
+  email             String    @db.VarChar(254)
+  name              String    @db.VarChar(50)
+  role              String    @db.VarChar(20)
+  status            String    @default("invited") @db.VarChar(20)
+  passwordHash      String?   @map("password_hash") @db.VarChar(255)
+  passwordChangedAt DateTime? @map("password_changed_at") @db.Timestamptz(3)
+  isMfaEnabled      Boolean   @default(false) @map("is_mfa_enabled")
+  failedLoginCount  Int       @default(0) @map("failed_login_count")
+  lockedUntil       DateTime? @map("locked_until") @db.Timestamptz(3)
+  lastLoginAt       DateTime? @map("last_login_at") @db.Timestamptz(3)
+  avatarImage       Bytes?    @map("avatar_image")
+  avatarContentType String?   @map("avatar_content_type") @db.VarChar(20)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt         DateTime? @map("deleted_at") @db.Timestamptz(3)
 
   sessions      Session[]
   authTokens    AuthToken[]
@@ -138,4 +138,24 @@ model AuditLog {
   @@index([actorUserId], map: "idx_audit_logs_actor_user_id")
   @@index([action], map: "idx_audit_logs_action")
   @@map("audit_logs")
+}
+
+// docs/spec/db/tables/event_logs.md
+// バッチ・Webhook など、利用者の操作ではないイベントの実行の記録。チェック制約はマイグレーションの SQL
+model EventLog {
+  id         BigInt    @id @default(autoincrement())
+  eventType  String    @map("event_type") @db.VarChar(20)
+  name       String    @db.VarChar(100)
+  status     String    @default("started") @db.VarChar(20)
+  message    String?   @db.VarChar(1000)
+  detail     Json?
+  startedAt  DateTime  @default(now()) @map("started_at") @db.Timestamptz(3)
+  finishedAt DateTime? @map("finished_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt  DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  @@index([startedAt], map: "idx_event_logs_started_at")
+  @@index([eventType, status], map: "idx_event_logs_event_type_status")
+  @@map("event_logs")
 }

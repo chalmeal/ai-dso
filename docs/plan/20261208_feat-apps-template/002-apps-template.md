@@ -261,7 +261,7 @@ flowchart LR
 
 ### ADR-015: web に nonce を使う CSP を付けず、静的なセキュリティヘッダーだけを付ける
 
-- 状態: 採用
+- 状態: 廃止（ADR-022 で置き換え）
 - 背景: テンプレートの web に、どこまでのセキュリティヘッダーを付けるかを決める必要があった。nonce を使う CSP はスクリプトの実行を強く制限できるが、ページをリクエストのたびに描画する必要があり、静的な生成ができなくなる。
 - 選択肢: 1. nonce を使う CSP を付ける 2. nonce を使わない静的なヘッダー（`frame-ancestors`・`object-src`・`base-uri` だけの CSP と、`X-Content-Type-Options` など）だけを付ける
 - 決定: 2。base-sec の必須は ASVS L1 で、CSP によるスクリプトの制限は L1 の要件ではない。リポジトリの基準（base-sec・pj-sec）にも CSP の定めはない。XSS の根本的解決（IPA）は、React の自動エスケープと `dangerouslySetInnerHTML` を使わないことで満たす。

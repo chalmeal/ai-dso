@@ -43,6 +43,7 @@ devcontainer では、DB の接続先・認証・メールの項目（`DATABASE_
 | `pnpm db:migrate --name <名前>` | スキーマの変更からマイグレーションを作り、開発用 DB に適用する |
 | `pnpm db:deploy` | 作成済みのマイグレーションを適用する |
 | `pnpm user:invite-admin --email <メールアドレス> --name <ユーザー名>` | 最初の管理者を招待する（下の「最初の管理者の招待」） |
+| `pnpm batch:cleanup` | 期限切れの認証データを削除するバッチを手動で実行する（下の「バッチ」） |
 
 ## 最初の管理者の招待
 
@@ -69,6 +70,20 @@ pnpm --filter backend user:invite-admin --email admin@example.com --name "管理
 - 画像は DB（`users.avatar_image`）にそのまま保存する。**画像に含まれるメタデータ（撮影場所などの Exif）は消さない**（画面で利用者に案内している）。消す必要があるプロジェクトは、画像の処理のライブラリを追加して保存の前に消す。
 - リクエストのボディの上限は 64KB で、`PUT /me/avatar` だけ 1MB と multipart の分（16KB）にしている（[src/app.ts](src/app.ts)）。
 - `GET /users/{userId}/avatar` は、ログイン中のユーザーなら誰のアイコンでも返す（画面の表示に使う）。`X-Content-Type-Options: nosniff` と `Cache-Control: private, max-age=300` を付ける。
+
+## ユーザー管理（管理者）
+
+- `/users`（アイコンの取得を除く）・`/audit-logs`・`/event-logs` は `admin` だけが使える。
+- ユーザーの検索（`q`）は名前・メールアドレスの部分一致で、`%`・`_` はワイルドカードではなく文字として扱う。
+- 自分自身のロールの変更と無効化はできない（管理者が 0 人にならないため）。
+- ロールの変更・無効化・メールアドレスの変更では、そのユーザーのセッションを失効する。無効化・メールアドレスの変更では、使っていないトークンも無効にする。
+- メールは DB のコミットのあとに送る。送れなくても登録・更新は取り消さず、`invitationEmailSent: false` を返す（招待の再送だけは 500 を返す）。
+
+## バッチ
+
+- [src/batch/cleanup-expired-auth-data.ts](src/batch/cleanup-expired-auth-data.ts): 期限切れの認証データ（セッション・トークン・確認コード）を削除する（[設計書](../../docs/spec/batch/cleanup-expired-auth-data.md)）。本番は backend と同じイメージで `node dist/batch/cleanup-expired-auth-data.js` を実行する。スケジュールは infra で決める。
+- 結果は [イベントログ](../../docs/spec/feature/logs.md)に記録する（[src/events/event-log.ts](src/events/event-log.ts)）。終了コードは成功 0、失敗 1。
+- 二重起動は PostgreSQL のアドバイザリーロック（`pg_try_advisory_xact_lock`）で防ぐ。ロックを取ったトランザクションを処理の終わりまで開いておき、削除は別の接続で 1,000 件ずつコミットする。
 
 ## テーブルの追加
 
@@ -98,13 +113,16 @@ pnpm --filter backend user:invite-admin --email admin@example.com --name "管理
 | [src/errors.ts](src/errors.ts) | 共通エラーの形式と `AppError` |
 | [src/db.ts](src/db.ts) | Prisma Client の生成 |
 | [src/context.ts](src/context.ts) | アプリの依存（設定・DB・メール・回数制限・時計）とリクエストごとの値の型 |
-| [src/validation.ts](src/validation.ts) | リクエストのボディの検証 |
+| [src/validation.ts](src/validation.ts) | リクエストのボディ・クエリ・パスパラメータの検証 |
+| [src/pagination.ts](src/pagination.ts) | 一覧の API のページングと期間の確認 |
 | [src/auth/](src/auth/) | 認証の部品（パスワードのハッシュと方針、トークン・確認コード、セッション、MFA、回数制限、業務ルールの定数） |
 | [src/mail/](src/mail/) | メールの送信（SMTP）とテンプレート |
 | [src/audit/](src/audit/) | 監査ログの記録 |
-| [src/users/](src/users/) | ユーザーの招待（招待のトークンとメール）、アイコンの画像の形式の判定 |
+| [src/events/](src/events/) | イベントログの記録 |
+| [src/batch/](src/batch/) | バッチ（期限切れの認証データの削除） |
+| [src/users/](src/users/) | ユーザーの招待（招待のトークンとメール）、レスポンスの形、状態の遷移、アイコンの画像の形式の判定 |
 | [src/middleware/](src/middleware/) | ミドルウェア（リクエストログ、クライアントの情報、認証・認可） |
-| [src/routes/](src/routes/) | ルート（`/health`、`/public-settings`、`/sessions`、`/mfa-verifications`、`/mfa-codes`、`/password-reset-requests`、`/password-resets`、`/invitation-acceptances`、`/me`、`/users`（第 2 段階ではアイコンの取得だけ）） |
+| [src/routes/](src/routes/) | ルート（`/health`、`/public-settings`、`/sessions`、`/mfa-verifications`、`/mfa-codes`、`/password-reset-requests`、`/password-resets`、`/invitation-acceptances`、`/me`、`/users`、`/audit-logs`、`/event-logs`） |
 | [src/scripts/](src/scripts/) | CLI（最初の管理者の招待） |
 | [data/](data/README.md) | よく使われるパスワードの一覧（パスワードの方針の確認に使う） |
 | `src/generated/` | 生成した Prisma Client（コミットしない） |
