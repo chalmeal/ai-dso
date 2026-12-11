@@ -90,6 +90,8 @@ Next.js（App Router）のフロントエンドです。backend にはサーバ�
   - [src/hooks/use-mobile.ts](src/hooks/use-mobile.ts) は、effect の中で state を変える生成コードを `useSyncExternalStore` で書き直している（ESLint の `react-hooks/set-state-in-effect`）。
   - Sidebar の開閉の Cookie（`sidebar_state`）に `SameSite=Lax; Secure` を付けている。Sidebar の Tooltip のため、共通レイアウトを `TooltipProvider` で囲む。
   - Pagination のリンクは `<a>` ではなく `next/link` にし、表示を日本語にしている。
+  - DropdownMenu の項目と Select の選択肢は、カーソルを `cursor-default` から `cursor-pointer` にしている（押せることが分かるように）。
+  - Calendar（react-day-picker）は日本語の表示（`react-day-picker/locale` の `ja`）で使う。日時の入力は Popover・Calendar・時刻の Input を組み合わせた [src/components/admin/date-time-picker.tsx](src/components/admin/date-time-picker.tsx)。
 - CLI がほかの依存を追加しようとしたら、計画の依存の表にあるかを確かめる。
 
 ## 管理者設定
@@ -97,7 +99,7 @@ Next.js（App Router）のフロントエンドです。backend にはサーバ�
 - `/admin/` 配下（ユーザー・監査ログ・イベントログ）は、`normal` が開くと 404 の画面を表示する（[src/app/(app)/admin/layout.tsx](<src/app/(app)/admin/layout.tsx>)）。権限の確認は backend の API でも行う。
 - 一覧の検索の条件は URL のクエリに入れる。決めた項目だけを backend に渡し、値の検証は backend が行う（[src/lib/admin/list-query.ts](src/lib/admin/list-query.ts)）。
 - 一覧の表は shadcn/ui の Table と TanStack Table（[src/components/admin/data-table.tsx](src/components/admin/data-table.tsx)）。並び替え・ページングは backend で行う。
-- ログの期間は利用者のタイムゾーンで入力し、UTC にして URL に入れる。ログの補足（`detail`）は HTML として扱わず、項目名と値をテキストで表示する。
+- ログの期間は Calendar の Picker で、利用者のタイムゾーンで入力し、UTC にして URL に入れる。ログの補足（`detail`）は HTML として扱わず、項目名と値をテキストで表示する。
 - 監査ログの操作者は、Popover と Input で検索して選ぶ（`GET /users` を Server Action から呼ぶ）。
 
 ## ディレクトリ・ファイル一覧
@@ -105,7 +107,7 @@ Next.js（App Router）のフロントエンドです。backend にはサーバ�
 | パス | 説明 |
 | --- | --- |
 | [src/app/](src/app/) | 画面。`(public)/` はログイン前の画面（ログイン、多要素認証、パスワード再発行の申請・再設定、初回パスワード設定）、`(app)/` はログイン後の画面（共通レイアウト、ダッシュボード、個人設定の基本情報・セキュリティ・リリース情報、管理者設定のユーザー・監査ログ・イベントログ）、`avatars/` は利用者のアイコンの画像、`session/expired/` はセッションが無効なときの移動先。`globals.css`・`shadcn.css` はスタイル |
-| [src/components/](src/components/) | 共通の部品。`app/` は共通レイアウトの部品（サイドバー、アイコンのメニュー、個人設定・管理者設定の画面の中のメニュー）、`admin/` は管理者設定の一覧の部品（表、ページング、状態の Badge、ログの補足の表示）、`ui/` は shadcn/ui のコンポーネント |
+| [src/components/](src/components/) | 共通の部品。`app/` は共通レイアウトの部品（サイドバー、アイコンのメニュー、個人設定・管理者設定の画面の中のメニュー）、`admin/` は管理者設定の部品（表、ページング、状態の Badge、ログの補足の表示、日時の入力）、`ui/` は shadcn/ui のコンポーネント |
 | [src/hooks/](src/hooks/) | React のフック（shadcn/ui の Sidebar が使う画面幅の判定） |
 | [src/proxy.ts](src/proxy.ts) | リクエストの前の処理（CSP の nonce、ログインしていないときの移動） |
 | [src/config.ts](src/config.ts) | サーバー側の設定モジュール |

@@ -72,7 +72,6 @@ export function AuditLogTable({ logs }: { logs: AuditLog[] }) {
 
   return (
     <>
-      <p className="text-sm text-muted-foreground">行を押すと、詳細を表示します。</p>
       <DataTable
         columns={columns}
         data={logs}

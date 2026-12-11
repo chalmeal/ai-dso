@@ -383,6 +383,7 @@ stateDiagram-v2
 | メールの送信 | nodemailer（SMTP） |
 | 開発用のメールサーバー | Mailpit |
 | UI | Tailwind CSS v4、shadcn/ui（Radix UI）、lucide-react、Sonner |
+| 日付の選択 | `react-day-picker`（shadcn/ui の Calendar が使う。`date-fns`・`@date-fns/tz` は react-day-picker の依存として入る） |
 | フォーム | react-hook-form、`@hookform/resolvers`、zod |
 | 一覧の表 | `@tanstack/react-table` |
 | リリース情報 | react-markdown、yaml |
@@ -537,6 +538,7 @@ stateDiagram-v2
 | 監査ログの操作者の選択は、Command（cmdk）ではなく Popover と Input で作った（第 3 段階） | 依存を増やさないため。依頼者の承認を得た |
 | バッチの二重起動の防止は、`pg_try_advisory_lock`／`pg_advisory_unlock` ではなく、ロックのためのトランザクションを開いたまま `pg_try_advisory_xact_lock` を使う形にした。バッチの設計書も合わせて直した（第 3 段階） | Prisma の接続はプールのため、セッション単位のロックを取った接続と外す接続が同じになる保証がない。トランザクション単位のロックなら、失敗したときも必ず外れる。依頼者の承認を得た |
 | 監査ログ・イベントログの詳細は、行ごとの「詳細」ボタンと Sheet ではなく、行を押すと開くダイアログ（Dialog）で表示するようにした（キーボードでは行を選んで Enter・Space）。画面設計書とテスト仕様書も合わせて直した（第 3 段階） | 依頼者の指示 |
+| ログの期間の入力を、ブラウザ標準の日時の入力から shadcn/ui の Calendar を使う Picker に替え、依存に `react-day-picker` を足した。DropdownMenu の項目と Select の選択肢のカーソルを指の形にした（第 3 段階） | 依頼者の指示（計画の変更履歴に記録） |
 
 ### 残った課題
 
@@ -556,3 +558,4 @@ stateDiagram-v2
 | 2026-12-10 | 残りの設計書（要件定義書、screen・api・batch の設計書、architecture の更新）を作った。画面の「前回のログイン日時」のため、`sessions` に `previous_login_at` を足した | mizusawa |
 | 2026-12-10 | `users` に、外に見せるユーザー ID `user_id`（英小文字と数字の 20 文字のランダムな文字列）を足した。`id` はサロゲートキーとして DB の中だけで使い、API・画面には `user_id` を使う | mizusawa |
 | 2026-12-11 | 画面の書体を Noto Sans JP にし、`next/font/google` で読み込むことにした（ADR-024）。技術構成の表に書体を足した | mizusawa |
+| 2026-12-11 | ログの期間の入力を、ブラウザ標準の日時の入力から shadcn/ui の Calendar を使う Picker に替えるため、技術構成の表に `react-day-picker` を足した | mizusawa |

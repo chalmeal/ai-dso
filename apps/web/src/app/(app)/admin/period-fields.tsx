@@ -1,9 +1,9 @@
 "use client";
 
-// 期間（開始・終了）の入力。利用者のタイムゾーンで入力し、検索のときに UTC にして URL に入れる。
+// 期間（開始・終了）の入力（Calendar の Picker）。利用者のタイムゾーンで入力し、検索のときに UTC にして URL に入れる。
 import { useSyncExternalStore, type ReactNode } from "react";
+import { DateTimePicker } from "@/components/admin/date-time-picker";
 import { Field, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 
 const subscribe = () => () => {};
@@ -36,26 +36,26 @@ export function PeriodFields({
 }) {
   return (
     <>
-      <Field className="md:w-52" data-invalid={invalid}>
+      <Field className="md:w-60" data-invalid={invalid}>
         <FieldLabel htmlFor="from">期間（開始）</FieldLabel>
-        <Input
+        <DateTimePicker
           id="from"
-          type="datetime-local"
           value={from}
-          aria-invalid={invalid}
-          aria-describedby="period-help"
-          onChange={(event) => onFromChange(event.target.value)}
+          onChange={onFromChange}
+          invalid={invalid}
+          describedBy="period-help"
+          defaultTime="00:00"
         />
       </Field>
-      <Field className="md:w-52" data-invalid={invalid}>
+      <Field className="md:w-60" data-invalid={invalid}>
         <FieldLabel htmlFor="to">期間（終了）</FieldLabel>
-        <Input
+        <DateTimePicker
           id="to"
-          type="datetime-local"
           value={to}
-          aria-invalid={invalid}
-          aria-describedby="period-help"
-          onChange={(event) => onToChange(event.target.value)}
+          onChange={onToChange}
+          invalid={invalid}
+          describedBy="period-help"
+          defaultTime="23:59"
         />
       </Field>
     </>
