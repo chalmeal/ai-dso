@@ -52,7 +52,7 @@
 | 失敗した操作 | `reason`: 失敗の理由（例: `invalid_credentials`・`locked`・`code_invalid`・`code_expired`・`token_invalid`・`rate_limited`）。画面の利用者には理由を区別して見せない（[認証](../../feature/authentication.md#業務ルール)）が、監査ログには残す |
 | `login` の失敗でロックした | `lockedUntil`: ロックの解除日時 |
 | `user_update` | `changedFields`: 変更した項目の名前の配列。`role`・`status` は `before`・`after` に変更前後の値も入れる。メールアドレス・ユーザー名の値は入れない |
-| `user_creation` | `role`: 登録したロール |
+| `user_creation` | `role`: 登録したロール。CSV での登録のときは `source: "csv"` も入れる |
 
 - パスワード・トークン・確認コード・パスワードハッシュは、どのカラムにも入れない。
 - ログインの失敗で入力されたメールアドレスは保存しない（パスワードを誤ってメールアドレスの欄に入力していることがあるため）。

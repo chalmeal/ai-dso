@@ -6,6 +6,7 @@
 
 - ユーザーの一覧（検索・絞り込み・ページング）
 - ユーザーの登録と招待メールの送信
+- CSV ファイルでのユーザーのまとめての登録
 - ユーザーの編集（ユーザー名・メールアドレス・ロール・状態）
 - 招待の再送
 
@@ -14,7 +15,7 @@
 
 ## 対応する要件
 
-[要件定義書: アプリケーションの基本機能](../../requirement/app-base-features.md) の FR-USER-01〜07、NFR-SEC-05
+[要件定義書: アプリケーションの基本機能](../../requirement/app-base-features.md) の FR-USER-01〜08、NFR-SEC-05
 
 ## 利用者・ロール
 
@@ -22,6 +23,7 @@
 | --- | --- | --- | --- |
 | ユーザーの一覧・詳細を見る | ○ | － | |
 | ユーザーを登録する（招待） | ○ | － | |
+| CSV でユーザーをまとめて登録する | ○ | － | 100 件まで |
 | ユーザー名・メールアドレスを変える | ○ | － | 自分自身も変えられる |
 | ロールを変える | △ | － | 自分自身のロールは変えられない |
 | ユーザーを無効・有効にする | △ | － | 自分自身は無効にできない |
@@ -55,6 +57,41 @@ sequenceDiagram
 ```
 
 - 招待メールの送信に失敗しても、ユーザーの登録は取り消さない。画面に送信に失敗したことを表示し、編集画面から招待を再送できるようにする。
+
+### CSV でユーザーをまとめて登録する
+
+```mermaid
+sequenceDiagram
+    actor admin as 管理者
+    participant screen as 画面（web）
+    participant api as API（backend）
+    participant mail as メール
+    admin->>screen: ユーザー登録の画面で「CSV」タブを開き、CSV ファイルを選んで（ドラッグ&ドロップでもよい）「読み込む」を押す
+    screen->>screen: 文字コードを判別し、CSV を読み取る
+    alt ファイルが読めない（大きすぎる・文字コード・見出し・件数）
+        screen-->>admin: ファイルの誤りを表示する
+    else 読めた
+        screen->>api: POST /user-import-validations（行を JSON で送る）
+        api-->>screen: 200（誤りなし）または 400（行ごとの誤り）
+        screen-->>admin: 行ごとの内容と誤りを表示する
+    end
+    opt 誤りがない
+        admin->>screen: 「N 件を登録」を押す
+        screen->>api: POST /user-imports（同じ行を送る）
+        alt 誤りがある（間にほかの管理者が登録したなど）
+            api-->>screen: 400（何も登録しない）
+            screen-->>admin: 行ごとの誤りを表示する
+        else 登録できる
+            api->>api: 全員を 1 つのトランザクションで登録する（invited）
+            api->>mail: 1 人ずつ招待メールを送る
+            api-->>screen: 201（送れなかった人の一覧を含む）
+            screen-->>admin: 登録した件数と、送れなかった人を表示する
+        end
+    end
+```
+
+- 1 行でも誤りがあれば、誰も登録しない（途中までの登録を残さない）。
+- 招待メールを送れなかった人も登録は取り消さない。編集画面から招待を再送する。
 
 ### ユーザーを編集する
 
@@ -130,6 +167,19 @@ sequenceDiagram
 
 - パスワード・MFA の設定・ロックの状態は、管理者が直接変えられない。パスワードを忘れたユーザーは、本人がパスワード再発行を行う。
 
+### CSV での登録
+
+| ルール | 内容 |
+| --- | --- |
+| 形式 | 1 行目は見出し `ユーザー名,メールアドレス,ロール`（この順、前後の空白は無視する）。2 行目から 1 行に 1 人。ロールは `管理者` か `一般`。RFC 4180 に従う（ダブルクォートで囲める、`""` は `"`、改行は CRLF・LF）。囲んだ値の中の改行は受け付けない。空行は無視する |
+| 文字コード | UTF-8（BOM の有無どちらも）と Shift_JIS。BOM があれば UTF-8、なければ UTF-8 として正しく読めるかを確かめ、読めなければ Shift_JIS として読む |
+| 上限 | 1〜100 件、ファイルは 256KB まで |
+| 入力チェック | 各項目は 1 人ずつの登録と同じ。加えて、ファイルの中でのメールアドレスの重複（大文字・小文字を区別しない）と、すでに使われているメールアドレスを誤りにする |
+| 誤りの扱い | 1 行でも誤りがあれば、誰も登録しない。登録の API でも確かめ直す |
+| 登録 | 全員を `invited` で、1 つのトランザクションで登録する。招待メールはコミットのあとに 1 人ずつ送り、送れなくても登録は取り消さない |
+| ファイル | 保存しない（読み取ったら捨てる） |
+| ひな形 | 見出しだけの CSV（UTF-8、BOM 付き）を画面からダウンロードできる |
+
 ### 変更したときの影響
 
 | 変更 | 影響 |
@@ -157,7 +207,7 @@ sequenceDiagram
 
 | 操作 | action |
 | --- | --- |
-| ユーザーの登録と招待 | `user_creation` |
+| ユーザーの登録と招待（CSV での登録も 1 人ごとに記録する） | `user_creation` |
 | ユーザーの更新 | `user_update` |
 | 招待の再送 | `invitation_resend` |
 
@@ -202,5 +252,5 @@ stateDiagram-v2
 
 - テーブル: [users](../db/tables/users.md)、[auth_tokens](../db/tables/auth_tokens.md)、[sessions](../db/tables/sessions.md)、[audit_logs](../db/tables/audit_logs.md)
 - 機能: [認証](authentication.md)（初回パスワード設定・セッションの失効）、[ログ](logs.md)
-- 画面: [ユーザーの一覧](../screen/user-list.md)、[登録](../screen/user-create.md)、[編集](../screen/user-edit.md)
-- API: [`GET /users`](../api/users/list-users.md)、[`POST /users`](../api/users/create-user.md)、[`GET /users/{userId}`](../api/users/get-user.md)、[`PATCH /users/{userId}`](../api/users/update-user.md)、[`POST /users/{userId}/invitations`](../api/users/create-user-invitation.md)
+- 画面: [ユーザーの一覧](../screen/user-list.md)、[登録](../screen/user-create.md)、[CSV で登録](../screen/user-import.md)、[編集](../screen/user-edit.md)
+- API: [`GET /users`](../api/users/list-users.md)、[`POST /users`](../api/users/create-user.md)、[`GET /users/{userId}`](../api/users/get-user.md)、[`PATCH /users/{userId}`](../api/users/update-user.md)、[`POST /users/{userId}/invitations`](../api/users/create-user-invitation.md)、[`POST /user-import-validations`](../api/users/create-user-import-validation.md)、[`POST /user-imports`](../api/users/create-user-import.md)

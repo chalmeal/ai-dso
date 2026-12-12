@@ -9,33 +9,24 @@ import type { Tx } from "../db.js";
 import { AppError } from "../errors.js";
 import { serializeError } from "../logger.js";
 import { recordAudit } from "../audit/audit-log.js";
-import { generateUserId, USER_ID_PATTERN } from "../auth/crypto.js";
+import { USER_ID_PATTERN } from "../auth/crypto.js";
 import { revokeUserSessions } from "../auth/sessions.js";
 import type { MailMessage } from "../mail/mailer.js";
 import { emailChangedMail } from "../mail/templates.js";
 import { requireRole, requireSession } from "../middleware/auth.js";
 import { pagingArgs, pagingSchema } from "../pagination.js";
 import { buildInvitationMail, issueInvitationToken } from "../users/invitations.js";
+import { createInvitedUser } from "../users/registration.js";
 import { nextStatus } from "../users/status.js";
+import {
+  emailSchema,
+  isEmailUsed,
+  isUniqueViolation,
+  nameSchema,
+  roleSchema,
+} from "../users/user-input.js";
 import { userResponse, userRowSelect } from "../users/user-response.js";
 import { jsonBody, pathParams, queryParams, validationError } from "../validation.js";
-
-const nameSchema = z
-  .string()
-  .trim()
-  .min(1)
-  .max(50)
-  .refine((value) => !/\p{Cc}/u.test(value), { message: "control_character" });
-
-/** メールアドレス: 前後の空白を除き、形式と長さを確かめてから英小文字にする */
-const emailSchema = z
-  .string()
-  .trim()
-  .max(254)
-  .pipe(z.email())
-  .transform((value) => value.toLowerCase());
-
-const roleSchema = z.enum(["admin", "normal"]);
 
 const userIdParam = z.object({ userId: z.string().regex(USER_ID_PATTERN) });
 
@@ -67,11 +58,6 @@ function escapeLike(value: string): string {
   return value.replace(/[\\%_]/g, (char) => `\\${char}`);
 }
 
-/** メールアドレスの一意制約の違反（部分一意インデックス uq_users_email） */
-function isUniqueViolation(error: unknown): boolean {
-  return typeof error === "object" && error !== null && "code" in error && error.code === "P2002";
-}
-
 export function usersRoute(deps: AppDependencies) {
   const { prisma, config, logger, mailer } = deps;
   const route = new Hono<AppEnv>();
@@ -94,15 +80,7 @@ export function usersRoute(deps: AppDependencies) {
 
   /** 削除されていない別のユーザーがメールアドレスを使っていたら 409 */
   const assertEmailUnused = async (tx: Tx, email: string, exceptId?: bigint) => {
-    const used = await tx.user.findFirst({
-      where: {
-        email,
-        deletedAt: null,
-        ...(exceptId !== undefined ? { id: { not: exceptId } } : {}),
-      },
-      select: { id: true },
-    });
-    if (used) throw new AppError("EMAIL_ALREADY_USED");
+    if (await isEmailUsed(tx, email, exceptId)) throw new AppError("EMAIL_ALREADY_USED");
   };
 
   const audit = (c: Context<AppEnv>) => ({
@@ -172,19 +150,7 @@ export function usersRoute(deps: AppDependencies) {
     try {
       result = await prisma.$transaction(async (tx) => {
         await assertEmailUnused(tx, email);
-        const created = await tx.user.create({
-          data: { userId: generateUserId(), email, name, role, status: "invited", createdAt: now },
-          select: userRowSelect,
-        });
-        const issued = await issueInvitationToken(tx, created.id, now);
-        await recordAudit(tx, {
-          ...audit(c),
-          action: "user_creation",
-          result: "success",
-          target: { type: "user", id: created.userId },
-          detail: { role },
-        });
-        return { user: created, token: issued.token };
+        return createInvitedUser(tx, { name, email, role }, { now, actor: audit(c) });
       });
     } catch (error) {
       if (isUniqueViolation(error)) throw new AppError("EMAIL_ALREADY_USED");

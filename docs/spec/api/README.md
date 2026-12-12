@@ -63,6 +63,8 @@ API 設計書を置くディレクトリです。ドメインごとにディレ�
 | [ユーザーの更新](users/update-user.md) | PATCH `/users/{userId}` | ユーザー名・メールアドレス・ロール・状態を変える | admin |
 | [アイコンの取得](users/get-user-avatar.md) | GET `/users/{userId}/avatar` | ユーザーのアイコンの画像を返す | admin、normal |
 | [招待の再送](users/create-user-invitation.md) | POST `/users/{userId}/invitations` | 招待中のユーザーに招待メールを送り直す | admin |
+| [CSV での登録の確認](users/create-user-import-validation.md) | POST `/user-import-validations` | CSV で登録する行を確かめる（登録しない） | admin |
+| [CSV での登録](users/create-user-import.md) | POST `/user-imports` | 行を確かめ直してから全員を登録し、招待メールを送る | admin |
 
 ### audit-logs（監査ログ）
 

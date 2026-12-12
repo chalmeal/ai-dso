@@ -3,8 +3,8 @@
 | 項目 | 内容 |
 | --- | --- |
 | 対象 | 業務シナリオ: 管理者が新しい利用者を登録し、利用者が招待メールからパスワードを設定して使い始める（[ユーザー管理](../../../spec/feature/user-management.md)、[認証](../../../spec/feature/authentication.md)、[個人設定](../../../spec/feature/personal-settings.md)） |
-| 対象要件 | [FR-USER-01・02・04・07](../../../requirement/app-base-features.md)、[FR-AUTH-01・04・11](../../../requirement/app-base-features.md)、[FR-DASH-01](../../../requirement/app-base-features.md)、[FR-LOG-01](../../../requirement/app-base-features.md)、[NFR-OPS-02](../../../requirement/app-base-features.md) |
-| 参照した設計書 | 上の機能設計書、画面（[ユーザーの登録](../../../spec/screen/user-create.md)・[ユーザーの一覧](../../../spec/screen/user-list.md)・[ダッシュボード](../../../spec/screen/dashboard.md)・[監査ログ](../../../spec/screen/audit-log-list.md)） |
+| 対象要件 | [FR-USER-01・02・04・07・08](../../../requirement/app-base-features.md)、[FR-AUTH-01・04・11](../../../requirement/app-base-features.md)、[FR-DASH-01](../../../requirement/app-base-features.md)、[FR-LOG-01](../../../requirement/app-base-features.md)、[NFR-OPS-02](../../../requirement/app-base-features.md) |
+| 参照した設計書 | 上の機能設計書、画面（[ユーザーの登録](../../../spec/screen/user-create.md)・[CSV で登録](../../../spec/screen/user-import.md)・[ユーザーの一覧](../../../spec/screen/user-list.md)・[ダッシュボード](../../../spec/screen/dashboard.md)・[監査ログ](../../../spec/screen/audit-log-list.md)） |
 | 状態 | 作成中 |
 
 ## 前提条件
@@ -22,6 +22,7 @@
 | UAT-user-onboarding-003 | 業務の流れ | FR-USER-01 | UAT-user-onboarding-002 のあと | 1. 管理者でユーザーの一覧を開き、新しい利用者を検索する | 状態が「有効」になり、前回のログイン日時が表示されている |
 | UAT-user-onboarding-004 | 業務の流れ | FR-LOG-01 | UAT-user-onboarding-003 のあと | 1. 管理者設定 > 監査ログを開く | 管理者の「ユーザーの登録」と、新しい利用者の「招待の受諾」「ログイン」「確認コードの検証」が記録されている |
 | UAT-user-onboarding-005 | 業務の流れ | FR-USER-04 | 登録したが、利用者が招待メールを見落とした（届いたメールを使わない） | 1. 管理者で別の利用者を登録する<br>2. その利用者の編集を開き、「招待を再送」を押す<br>3. 新しい招待メールからパスワードを設定し、ログインする | 手順 3 でログインできる。最初の招待メールのリンクでは設定できない |
+| UAT-user-onboarding-006 | 業務の流れ | FR-USER-08 | 管理者でログインしている。新しく使い始める利用者が 3 人いる | 1. 管理者設定 > ユーザーで「登録」を押し、「CSV」タブでひな形をダウンロードする<br>2. Excel でひな形に 3 人（ユーザー名・メールアドレス・ロール「一般」か「管理者」）を書き、CSV で保存する<br>3. 保存した CSV をアップロードエリアにドラッグ&ドロップして読み込み、確認の表を見てから登録する<br>4. Mailpit を開き、1 人の招待メールからパスワードを設定してログインする | 手順 3 で 3 人が誤りなく表示され、登録すると一覧に 3 人が「招待中」で表示される。手順 4 で 3 人あての招待メールが届いており、ログインできる |
 
 ## 要確認事項
 

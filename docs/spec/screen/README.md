@@ -22,6 +22,7 @@
 | [release-detail.md](release-detail.md) | 個人設定 > リリース情報の詳細（`/settings/releases/{slug}`） |
 | [user-list.md](user-list.md) | 管理者設定 > ユーザーの一覧（`/admin/users`） |
 | [user-create.md](user-create.md) | 管理者設定 > ユーザーの登録（`/admin/users/new`） |
+| [user-import.md](user-import.md) | 管理者設定 > ユーザー登録の「CSV」タブ（`/admin/users/new`） |
 | [user-edit.md](user-edit.md) | 管理者設定 > ユーザーの編集（`/admin/users/{userId}/edit`） |
 | [audit-log-list.md](audit-log-list.md) | 管理者設定 > 監査ログ（`/admin/audit-logs`） |
 | [event-log-list.md](event-log-list.md) | 管理者設定 > イベントログ（`/admin/event-logs`） |

@@ -73,11 +73,12 @@ pnpm --filter backend user:invite-admin --email admin@example.com --name "管理
 
 ## ユーザー管理（管理者）
 
-- `/users`（アイコンの取得を除く）・`/audit-logs`・`/event-logs` は `admin` だけが使える。
+- `/users`（アイコンの取得を除く）・`/user-import-validations`・`/user-imports`・`/audit-logs`・`/event-logs` は `admin` だけが使える。
 - ユーザーの検索（`q`）は名前・メールアドレスの部分一致で、`%`・`_` はワイルドカードではなく文字として扱う。
 - 自分自身のロールの変更と無効化はできない（管理者が 0 人にならないため）。
 - ロールの変更・無効化・メールアドレスの変更では、そのユーザーのセッションを失効する。無効化・メールアドレスの変更では、使っていないトークンも無効にする。
 - メールは DB のコミットのあとに送る。送れなくても登録・更新は取り消さず、`invitationEmailSent: false` を返す（招待の再送だけは 500 を返す）。
+- CSV での登録（`/user-import-validations`・`/user-imports`）は、web が CSV を読み取って送る行（JSON・1〜100 件）を受け取る。1 行でも誤りがあれば何も登録せず、誤りを行番号・項目・理由で返す。登録は 1 つのトランザクションで行い、招待メールを送れなかった人は `invitationFailures` で返す（[src/routes/user-imports.ts](src/routes/user-imports.ts)）。
 
 ## バッチ
 
@@ -120,9 +121,9 @@ pnpm --filter backend user:invite-admin --email admin@example.com --name "管理
 | [src/audit/](src/audit/) | 監査ログの記録 |
 | [src/events/](src/events/) | イベントログの記録 |
 | [src/batch/](src/batch/) | バッチ（期限切れの認証データの削除） |
-| [src/users/](src/users/) | ユーザーの招待（招待のトークンとメール）、レスポンスの形、状態の遷移、アイコンの画像の形式の判定 |
+| [src/users/](src/users/) | ユーザーの入力チェックと登録（1 人ずつと CSV で共通）、招待（招待のトークンとメール）、レスポンスの形、状態の遷移、アイコンの画像の形式の判定 |
 | [src/middleware/](src/middleware/) | ミドルウェア（リクエストログ、クライアントの情報、認証・認可） |
-| [src/routes/](src/routes/) | ルート（`/health`、`/public-settings`、`/sessions`、`/mfa-verifications`、`/mfa-codes`、`/password-reset-requests`、`/password-resets`、`/invitation-acceptances`、`/me`、`/users`、`/audit-logs`、`/event-logs`） |
+| [src/routes/](src/routes/) | ルート（`/health`、`/public-settings`、`/sessions`、`/mfa-verifications`、`/mfa-codes`、`/password-reset-requests`、`/password-resets`、`/invitation-acceptances`、`/me`、`/users`、`/user-import-validations`、`/user-imports`、`/audit-logs`、`/event-logs`） |
 | [src/scripts/](src/scripts/) | CLI（最初の管理者の招待） |
 | [data/](data/README.md) | よく使われるパスワードの一覧（パスワードの方針の確認に使う） |
 | `src/generated/` | 生成した Prisma Client（コミットしない） |

@@ -1075,6 +1075,146 @@ describe.skipIf(!databaseUrl || !migrationUrl)("認証 API（結合テスト）"
       });
     });
 
+    describe("CSV での登録（POST /user-import-validations・POST /user-imports）", () => {
+      const rows = [
+        { line: 2, name: " 佐藤 花子 ", email: " Hanako@Example.com ", role: "normal" },
+        { line: 3, name: "鈴木 一郎", email: "ichiro@example.com", role: "admin" },
+      ];
+      const detailsOf = async (res: Response) =>
+        ((await res.json()) as { error: { code: string; details: unknown[] } }).error;
+
+      it("確認の API は件数を返し、何も登録しない", async () => {
+        const { send, mail } = await loginAs();
+        const before = await auditLogs();
+        const res = await send("POST", "/user-import-validations", { rows });
+        expect(res.status).toBe(200);
+        expect(await res.json()).toEqual({ count: 2 });
+        expect(await prisma.user.count()).toBe(1);
+        expect(mail.sent).toHaveLength(0);
+        expect(await auditLogs()).toHaveLength(before.length);
+      });
+
+      it("全員を招待中で登録し、1 人ずつ招待メールを送り、監査ログに source: csv を記録する", async () => {
+        const { send, mail } = await loginAs();
+        const res = await send("POST", "/user-imports", { rows });
+        expect(res.status).toBe(201);
+        const body = (await res.json()) as {
+          users: UserBody[];
+          invitationFailures: unknown[];
+        };
+        expect(body.invitationFailures).toEqual([]);
+        expect(body.users).toMatchObject([
+          { name: "佐藤 花子", email: "hanako@example.com", role: "normal", status: "invited" },
+          { name: "鈴木 一郎", email: "ichiro@example.com", role: "admin", status: "invited" },
+        ]);
+        expect(mail.sent.map((m) => m.to)).toEqual(["hanako@example.com", "ichiro@example.com"]);
+        expect(mail.sent.every((m) => tokenFrom(m) !== "")).toBe(true);
+
+        const logs = (await auditLogs()).filter((log) => log.action === "user_creation");
+        expect(logs).toMatchObject([
+          {
+            result: "success",
+            targetId: body.users[0]?.id,
+            detail: { role: "normal", source: "csv" },
+          },
+          {
+            result: "success",
+            targetId: body.users[1]?.id,
+            detail: { role: "admin", source: "csv" },
+          },
+        ]);
+        const tokens = await prisma.authToken.count({ where: { purpose: "invitation" } });
+        expect(tokens).toBe(2);
+      });
+
+      it("行の誤りは、行番号・項目・理由をまとめて返し、1 件も登録しない", async () => {
+        const { send, mail } = await loginAs();
+        await createUser({ email: "taken@example.com" });
+        const bad = [
+          { line: 2, name: "", email: "ok1@example.com", role: "normal" },
+          { line: 3, name: "x".repeat(51), email: "not-an-email", role: "owner" },
+          { line: 4, name: "重複 一", email: "dup@example.com", role: "normal" },
+          { line: 5, name: "重複 二", email: "DUP@example.com", role: "normal" },
+          { line: 6, name: "使用済み", email: "Taken@example.com", role: "admin" },
+          { line: 7, name: "正しい 行", email: "ok2@example.com", role: "normal" },
+        ];
+        const expected = [
+          { line: 2, field: "name", reason: "invalid" },
+          { line: 3, field: "name", reason: "invalid" },
+          { line: 3, field: "email", reason: "invalid" },
+          { line: 3, field: "role", reason: "invalid" },
+          { line: 4, field: "email", reason: "duplicate_in_file" },
+          { line: 5, field: "email", reason: "duplicate_in_file" },
+          { line: 6, field: "email", reason: "already_used" },
+        ];
+        for (const path of ["/user-import-validations", "/user-imports"]) {
+          const res = await send("POST", path, { rows: bad });
+          expect(res.status).toBe(400);
+          const error = await detailsOf(res);
+          expect(error.code).toBe("VALIDATION_ERROR");
+          expect(error.details).toEqual(expected);
+        }
+        expect(await prisma.user.count()).toBe(2);
+        expect(mail.sent).toHaveLength(0);
+        expect((await auditLogs()).some((log) => log.action === "user_creation")).toBe(false);
+      });
+
+      it("ボディの形が正しくない（0 件・101 件・項目の誤り）ときは field: rows の 400", async () => {
+        const { send } = await loginAs();
+        const many = Array.from({ length: 101 }, (_, i) => ({
+          line: i + 2,
+          name: `利用者 ${i}`,
+          email: `user${i}@example.com`,
+          role: "normal",
+        }));
+        for (const body of [
+          { rows: [] },
+          { rows: many },
+          { rows: [{ ...rows[0], extra: "x" }] },
+          { rows: [{ line: 1, name: "a", email: "a@example.com", role: "normal" }] },
+          { rows: [{ line: 2, name: 1, email: "a@example.com", role: "normal" }] },
+          {},
+        ]) {
+          for (const path of ["/user-import-validations", "/user-imports"]) {
+            const res = await send("POST", path, body);
+            expect(res.status).toBe(400);
+            expect((await detailsOf(res)).details).toEqual([{ field: "rows", reason: "invalid" }]);
+          }
+        }
+        expect(await prisma.user.count()).toBe(1);
+      });
+
+      it("100 件まで登録できる", async () => {
+        const { send, mail } = await loginAs();
+        const hundred = Array.from({ length: 100 }, (_, i) => ({
+          line: i + 2,
+          name: `利用者 ${i}`,
+          email: `user${i}@example.com`,
+          role: "normal",
+        }));
+        const res = await send("POST", "/user-imports", { rows: hundred });
+        expect(res.status).toBe(201);
+        expect(await prisma.user.count({ where: { status: "invited" } })).toBe(100);
+        expect(mail.sent).toHaveLength(100);
+      });
+
+      it("招待メールを送れなくても登録し、送れなかった人を返す", async () => {
+        const { send, mail } = await loginAs();
+        mail.state.fail = true;
+        const res = await send("POST", "/user-imports", { rows });
+        expect(res.status).toBe(201);
+        const body = (await res.json()) as {
+          users: UserBody[];
+          invitationFailures: { line: number; id: string; email: string }[];
+        };
+        expect(body.invitationFailures).toEqual([
+          { line: 2, id: body.users[0]?.id, email: "hanako@example.com" },
+          { line: 3, id: body.users[1]?.id, email: "ichiro@example.com" },
+        ]);
+        expect(await prisma.user.count({ where: { status: "invited" } })).toBe(2);
+      });
+    });
+
     describe("認可", () => {
       it("一般利用者は管理者の API を使えない（403）。未ログインは 401", async () => {
         const { send } = await loginAs("normal", "normal@example.com");
@@ -1082,6 +1222,10 @@ describe.skipIf(!databaseUrl || !migrationUrl)("認証 API（結合テスト）"
         for (const res of [
           await send("GET", "/users"),
           await send("POST", "/users", { name: "x", email: "x@example.com", role: "admin" }),
+          await send("POST", "/user-import-validations", { rows: [] }),
+          await send("POST", "/user-imports", {
+            rows: [{ line: 2, name: "x", email: "x@example.com", role: "admin" }],
+          }),
           await send("GET", `/users/${other.userId}`),
           await send("PATCH", `/users/${other.userId}`, { role: "admin" }),
           await send("POST", `/users/${other.userId}/invitations`),
@@ -1094,9 +1238,10 @@ describe.skipIf(!databaseUrl || !migrationUrl)("認証 API（結合テスト）"
         const saved = await prisma.user.findUniqueOrThrow({ where: { id: other.id } });
         expect(saved.role).toBe("normal");
 
-        const { get } = setup();
+        const { get, post } = setup();
         expect((await get("/users")).status).toBe(401);
         expect((await get("/audit-logs")).status).toBe(401);
+        expect((await post("/user-imports", { rows: [] })).status).toBe(401);
       });
     });
 

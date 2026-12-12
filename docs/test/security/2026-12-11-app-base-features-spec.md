@@ -4,7 +4,7 @@
 
 | 項目 | 内容 |
 | --- | --- |
-| 目的 | アプリの基本機能（認証・個人設定・ユーザー管理・ログ）のリリース前の確認。[NFR-SEC-01](../../requirement/app-base-features.md)（ASVS L2）の受入基準の確認を兼ねる |
+| 目的 | アプリの基本機能（認証・個人設定・ユーザー管理（CSV での登録を含む）・ログ）のリリース前の確認。[NFR-SEC-01](../../requirement/app-base-features.md)（ASVS L2）の受入基準の確認を兼ねる |
 | 対象範囲 | web（`apps/web`）のすべての画面と Server Action、backend（`apps/backend`）のすべての API、サンプルバッチ（`batch:cleanup`） |
 | 対象外 | インフラ（`infra/`。ネットワーク・TLS の終端・WAF は infra の構成が決まってから別に実施する）、メールの配送の経路（SMTP サーバー）、負荷・DoS への耐性 |
 | 実施環境 | devcontainer の開発環境（`pnpm dev` または `pnpm build` のあと `pnpm start`）。本番環境では実施しない |
@@ -47,6 +47,9 @@
 | SEC-017 | ASVS V5 | アイコンのアップロード | SVG・拡張子を変えたファイル・1MB を超えるファイルを受け付けないこと。画像の応答に `X-Content-Type-Options: nosniff` が付くこと | 手動 |
 | SEC-018 | ASVS V3 / OWASP A02 | すべての画面 | CSP（nonce）・`X-Frame-Options` 相当・`Referrer-Policy` などのセキュリティヘッダーが付くこと | 自動（ZAP）・手動 |
 | SEC-019 | ASVS V4 / OWASP A01・A02 | backend の API | CORS で許可していないオリジンに `Access-Control-Allow-Origin` を返さないこと。JSON のボディの上限（64KB）を超えると 413 になること | 手動（curl） |
+| SEC-028 | ASVS V5 / OWASP A05 | CSV での登録（ファイル） | 256KB を超えるファイル・UTF-8 と Shift_JIS のどちらでもないファイル・画像の拡張子を変えたファイルを受け付けず、500 にならないこと | 手動 |
+| SEC-029 | ASVS V1 / OWASP A05 / IPA 1.5 | CSV での登録（確認の表・結果） | HTML・スクリプトを含むユーザー名・メールアドレス・ロールが、文字として表示され、実行されないこと。`=` などで始まる値を登録しても、どこにも CSV として出力されないこと（CSV インジェクションの経路がないこと） | 手動 |
+| SEC-030 | ASVS V2 / V4 / V8 | `POST /user-import-validations`・`POST /user-imports` | `normal` は 403 になること。101 件・項目の追加・型の誤り・行の値の誤りは 400 になり、1 件も登録されないこと。画面の Server Action に確認と違う行を送っても、backend の入力チェックを通らない行は登録されないこと | 手動（curl） |
 
 ### ログ・データの保護
 

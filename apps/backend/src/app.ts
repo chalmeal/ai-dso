@@ -21,6 +21,7 @@ import {
 } from "./routes/passwords.js";
 import { publicSettingsRoute } from "./routes/public-settings.js";
 import { sessionsRoute } from "./routes/sessions.js";
+import { userImportsRoute, userImportValidationsRoute } from "./routes/user-imports.js";
 import { usersRoute } from "./routes/users.js";
 
 /** JSON のボディの上限（アイコンのアップロードは、そのルートで別に上限を決める） */
@@ -57,6 +58,8 @@ export function createApp(deps: AppDependencies) {
   app.route("/invitation-acceptances", invitationAcceptancesRoute(deps));
   app.route("/me", meRoute(deps));
   app.route("/users", usersRoute(deps));
+  app.route("/user-import-validations", userImportValidationsRoute(deps));
+  app.route("/user-imports", userImportsRoute(deps));
   app.route("/audit-logs", auditLogsRoute(deps));
   app.route("/event-logs", eventLogsRoute(deps));
 
