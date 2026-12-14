@@ -194,7 +194,10 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           args=(scan --metrics=off --disable-version-check --error --severity=ERROR
-            --config=p/javascript --config=p/typescript --config=p/react --config=p/nodejsscan)
+            --config=p/javascript --config=p/typescript --config=p/react --config=p/nodejsscan
+            # 変数名で判定するハードコードの秘密情報のルールは誤検知が多く、#1（gitleaks）と役割が重なるため除外する
+            --exclude-rule=ajinabraham.njsscan.generic.hardcoded_secrets.node_secret
+            --exclude-rule=ajinabraham.njsscan.generic.hardcoded_secrets.node_password)
           if [ "$EVENT_NAME" = pull_request ]; then
             args+=(--baseline-commit "$(git merge-base "$BASE_SHA" "$HEAD_SHA")")
           fi

@@ -78,6 +78,7 @@ web の画面（ログイン後の画面）は、Next.js が動的な描画の�
 - **Cache-Control は「既定で no-store」にする**: ルートごとに付け忘れても、個人情報を含む応答がキャッシュされないようにする（フェイルセーフ）。キャッシュさせたい応答が今後出てきた場合は、そのルートで明示的に付ける。
 - **アイコンもキャッシュしない**: base-sec BS-WEB-05 のとおり。画面の表示のたびに取得するが、画像は 1MB 以下で、表示する箇所も限られるため、性能への影響は小さい。
 - **SAST は Semgrep CE を公式のコンテナイメージで実行する（ADR-027）**: Semgrep は Python の依存パッケージが多く、pip でハッシュを固定するには依存を含むロックファイルの管理が必要になる。公式イメージ（`semgrep/semgrep`）をダイジェストで固定すれば、1 つの値で完全性を固定できる（BS-CICD-02）。
+- **重複する誤検知の多いルールは除外する**: njsscan のハードコードされた秘密情報のルール（`node_secret`・`node_password`）は変数名で判定するため、テストのダミー値や画面の文言を大量に誤検知する。シークレットの検出は #1（gitleaks、内容で判定）とコミット前の検出が担うため、ルールごと除外する（行ごとの `nosemgrep` はコメントが散らばり、今後も同じ誤検知が続くため採らない）。
 - **新たな指摘だけで PR を止める**: 既存の指摘で無関係の PR が止まらないよう、PR では差分（`--baseline-commit`）で判定する（DevSecOpsGuideline の SAST の運用）。既存の指摘は master・定期実行の全体解析で検知する。
 - **CI の安全設計を守る**（[security-ci.md](../../../ai-dso/methods/security/ci/security-ci.md)「CI 自体の安全設計」）: 新しいジョブも `contents: read` のみ、シークレットは使わない、`uses:` はコミット SHA で固定、`actions/checkout` は `persist-credentials: false`、PR の情報は環境変数で渡す。
 - 設計原則（design-principles.md）:
@@ -130,7 +131,7 @@ web の画面（ログイン後の画面）は、Next.js が動的な描画の�
 - 背景: base-sec BS-CICD-10 で SAST を CI で実行する必要がある。リポジトリは非公開。
 - 選択肢: 1. Semgrep CE（公式イメージをダイジェストで固定） 2. Semgrep CE（pip で依存を含めてハッシュ固定） 3. CodeQL 4. ESLint のセキュリティプラグイン
 - 決定: 1。CodeQL は非公開リポジトリでは有料のライセンスが必要。ESLint のプラグインはパターン照合のみで検出力が弱い。pip でのハッシュ固定は Semgrep の多数の依存を管理する必要がある。
-- 影響: Semgrep のイメージの更新は手動（security-ci.md の手順）。ルールは Registry から取得するため、ルールの更新で検出結果が変わることがある（PR は差分で判定するため影響は小さい）。
+- 影響: njsscan のハードコードされた秘密情報のルール 2 つは除外する（#1 と重複し誤検知が多いため）。Semgrep のイメージの更新は手動（security-ci.md の手順）。ルールは Registry から取得するため、ルールの更新で検出結果が変わることがある（PR は差分で判定するため影響は小さい）。
 
 ## 実施結果
 
@@ -147,8 +148,15 @@ web の画面（ログイン後の画面）は、Next.js が動的な描画の�
 
 - ルートの README.md の一覧に `.semgrepignore` を追加した（README の記載ルールによる）。
 - Semgrep のイメージは、nonroot 版ではなく通常版を使う。`--baseline-commit` で Semgrep が `.git` を操作するため、マウントしたリポジトリへの書き込み権限で失敗しないようにした。コンテナにはトークン・シークレットを渡さない。
-- **未実施**: 現在のコード全体への Semgrep の解析。開発環境に Docker・pip がないため手元で実行できなかった。最初の CI の実行結果で指摘を確認し、ここに記録する。
+- 現在のコード全体への Semgrep の解析は、開発環境に Docker・pip がないため、ブランチの push 後に CI の手動実行（workflow_dispatch）で行った。
+  - 1 回目: 11 件の指摘（重大度 `ERROR`）で失敗。`--severity=ERROR` が Semgrep 1.188.0 で機能することを確認できた。指摘はすべて njsscan の `hardcoded_secrets.node_secret`・`node_password` によるもので、テストのダミー値（`apps/backend/test/` の 4 ファイル、`apps/web/test/password-schema.test.ts`）と画面の文言（`apps/web/src/lib/messages.ts`、`apps/web/src/app/(app)/settings/security/actions.ts`）の誤検知だった。
+  - 計画では誤検知を行ごとに `nosemgrep` で抑制する予定だったが、人間の承認を得て、この 2 つのルールを `--exclude-rule` で除外する方針に変更した（設計方針・ADR-027 に反映）。
 
 ### 抑制した Semgrep の指摘
 
-（最初の CI の実行後に記入）
+| ルール | 方法 | 理由 |
+| --- | --- | --- |
+| `ajinabraham.njsscan.generic.hardcoded_secrets.node_secret` | `--exclude-rule` で除外 | 変数名で判定し誤検知が多い（既存の指摘はすべて誤検知）。シークレットの検出は #1（gitleaks）と重複 |
+| `ajinabraham.njsscan.generic.hardcoded_secrets.node_password` | 同上 | 同上 |
+
+行ごとの `nosemgrep` による抑制はなし。

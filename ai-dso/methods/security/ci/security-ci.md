@@ -28,7 +28,7 @@
 | 6 | ワークフロー定義の静的解析 | actionlint と zizmor でワークフローと Dependabot の設定を解析する | 指摘を修正する | CICD-SEC-4 |
 | 7 | PR のセキュリティレビュー記載確認 | PR 本文に「## セキュリティレビュー」節があり、PR の各コミットのレビューのハッシュ（`Security-Review` の先頭12桁）が記載されているか確認する。トレーラーのないコミットは #2 で扱う | `scripts/security-review/pr-summary.sh` で生成し直して本文を更新する | 人による最終判断（PR）の材料 |
 | 8 | 依存パッケージの脆弱性スキャン（SCA） | `apps/` で `pnpm audit --audit-level=high` を実行し、High 以上の既知の脆弱性があれば失敗する | 修正版に更新する。親のパッケージが固定している場合は `pnpm-workspace.yaml` の `overrides` で上げ、理由を書く。期限は[インシデント対応](../incident/response.md)の重大度に従う | base-sec BS-CICD-07、Top10 A03 |
-| 9 | 静的解析（SAST） | Semgrep CE で `apps/` を解析し、重大度 `ERROR` の指摘があれば失敗する。PR では PR のベースとの差分（`--baseline-commit`）で、新たに検出された指摘だけを対象にする。ルールは Semgrep Registry の `p/javascript`・`p/typescript`・`p/react`・`p/nodejsscan`。対象外は [.semgrepignore](../../../../.semgrepignore) | 指摘を修正する。誤検知の場合は、該当行に `// nosemgrep: <ルール ID> -- <理由>` を付け、PR で理由を確認する | base-sec BS-CICD-10、[ADR-027](../../../../docs/plan/20261214_docs-base-sec-baseline/001-sast-sca-cache-control.md#adr-027-sast-に-semgrep-ce-を使い公式のコンテナイメージをダイジェストで固定して実行する) |
+| 9 | 静的解析（SAST） | Semgrep CE で `apps/` を解析し、重大度 `ERROR` の指摘があれば失敗する。PR では PR のベースとの差分（`--baseline-commit`）で、新たに検出された指摘だけを対象にする。ルールは Semgrep Registry の `p/javascript`・`p/typescript`・`p/react`・`p/nodejsscan`。ただし、ハードコードされた秘密情報のルール（`ajinabraham.njsscan.generic.hardcoded_secrets.node_secret`・`node_password`）は、変数名で判定するため誤検知が多く、#1 と役割が重なるので除外する。対象外は [.semgrepignore](../../../../.semgrepignore) | 指摘を修正する。誤検知の場合は、該当行に `// nosemgrep: <ルール ID> -- <理由>` を付け、PR で理由を確認する | base-sec BS-CICD-10、[ADR-027](../../../../docs/plan/20261214_docs-base-sec-baseline/001-sast-sca-cache-control.md#adr-027-sast-に-semgrep-ce-を使い公式のコンテナイメージをダイジェストで固定して実行する) |
 
 ## CI 自体の安全設計
 
@@ -62,7 +62,9 @@ scripts/security-review/ci-check-pr-body.sh "$base" HEAD < body.md   # #7
 (cd apps && pnpm audit --audit-level=high)                            # #8
 docker run --rm -v "$PWD:/src" -w /src semgrep/semgrep:<版>@sha256:<ダイジェスト> \
   semgrep scan --metrics=off --error --severity=ERROR \
-  --config=p/javascript --config=p/typescript --config=p/react --config=p/nodejsscan apps   # #9（Docker が使える環境で）
+  --config=p/javascript --config=p/typescript --config=p/react --config=p/nodejsscan \
+  --exclude-rule=ajinabraham.njsscan.generic.hardcoded_secrets.node_secret \
+  --exclude-rule=ajinabraham.njsscan.generic.hardcoded_secrets.node_password apps   # #9（Docker が使える環境で）
 ```
 
 ## 限界と補完策
