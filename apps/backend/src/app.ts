@@ -35,6 +35,12 @@ export function createApp(deps: AppDependencies) {
   const app = new Hono<AppEnv>();
 
   app.use(requestLogger(logger));
+  // 応答は既定でキャッシュさせない。キャッシュさせる応答は、そのルートで Cache-Control を明示する
+  // （base-sec BS-WEB-05、ASVS V14。エラー・404 の応答も対象）
+  app.use(async (c, next) => {
+    await next();
+    if (!c.res.headers.has("Cache-Control")) c.res.headers.set("Cache-Control", "no-store");
+  });
   app.use(secureHeaders());
   // 許可リストにないオリジンには CORS のヘッダーを返さない（既定は許可なし。OWASP Top10 A01）
   const allowedOrigins = new Set(config.CORS_ALLOWED_ORIGINS);

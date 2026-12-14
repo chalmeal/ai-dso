@@ -54,8 +54,8 @@ export async function proxyAvatar({
         "Content-Type": contentType,
         "X-Content-Type-Options": "nosniff",
         "Content-Disposition": "inline",
-        // URL に更新日時（?v=）が付くため、ブラウザに短時間キャッシュさせる。共有のキャッシュには置かない
-        "Cache-Control": "private, max-age=300",
+        // 個人の情報（アイコン）のためキャッシュさせない（base-sec BS-WEB-05）
+        "Cache-Control": "no-store",
       },
     });
   } catch {

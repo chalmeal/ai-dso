@@ -27,3 +27,4 @@ ADR の書き方は [ADR](../../ai-dso/methods/develop/adr.md) を参照して�
 | [20261208_feat-apps-template/003-app-base-features.md](20261208_feat-apps-template/003-app-base-features.md) | 完了 | テンプレートアプリケーションの基本機能（認証・個人設定・管理者設定）と画面の作成 | ADR-018〜024 |
 | [20261208_feat-apps-template/004-user-csv-import.md](20261208_feat-apps-template/004-user-csv-import.md) | 完了 | CSV でのユーザーの一括登録 | ADR-025 |
 | [20261208_feat-apps-template/005-theme-color.md](20261208_feat-apps-template/005-theme-color.md) | 完了 | テーマカラーを差し替えられるようにする | ADR-026 |
+| [20261214_docs-base-sec-baseline/001-sast-sca-cache-control.md](20261214_docs-base-sec-baseline/001-sast-sca-cache-control.md) | 完了 | SAST・SCA の CI と Cache-Control の対応（base-sec BS-CICD-07・10、BS-WEB-05） | ADR-027 |

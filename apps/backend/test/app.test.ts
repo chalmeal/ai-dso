@@ -70,3 +70,26 @@ describe("セキュリティヘッダー・CORS", () => {
     expect(res.headers.get("access-control-allow-origin")).toBe("https://allowed.example");
   });
 });
+
+describe("Cache-Control（base-sec BS-WEB-05）", () => {
+  it("ルートが指定しない応答には no-store を付ける", async () => {
+    const { app } = testApp();
+    app.get("/plain", (c) => c.json({ ok: true }));
+    expect((await app.request("/plain")).headers.get("Cache-Control")).toBe("no-store");
+  });
+
+  it("エラー・404 の応答にも no-store を付ける", async () => {
+    const { app } = testApp();
+    app.get("/boom", () => {
+      throw new Error("boom");
+    });
+    expect((await app.request("/boom")).headers.get("Cache-Control")).toBe("no-store");
+    expect((await app.request("/no-such-path")).headers.get("Cache-Control")).toBe("no-store");
+  });
+
+  it("ルートが指定した Cache-Control は上書きしない", async () => {
+    const { app } = testApp();
+    app.get("/cached", (c) => c.text("x", 200, { "Cache-Control": "public, max-age=60" }));
+    expect((await app.request("/cached")).headers.get("Cache-Control")).toBe("public, max-age=60");
+  });
+});

@@ -23,8 +23,9 @@ ai-dso がセキュリティ対策の根拠とする標準・ガイドライン�
 ## 基本方針
 
 1. **要件・設計はASVSを基準にする**
-   セキュリティ要件を個別に洗い出す代わりに、[ASVS](standards/asvs.md) の該当章を出発点にする。既定では**L1を最低ライン、L2を標準目標**とし、
-   認証・決済・個人情報を扱う重要機能は**L3**を目標とする。レベルの選定はプロジェクトごとに人間が判断する。
+   セキュリティ要件を個別に洗い出す代わりに、[ASVS](standards/asvs.md) の該当章を出発点にする。
+   **L2までを [base-sec](../../../docs/security/base-sec/baseline.md) で必須**とし（すべての機能でL1、認証・個人情報・決済・管理者機能を持つアプリケーションはL2）、
+   **L3を適用するかどうかは、プロジェクトごとに [pj-sec](../../../docs/security/pj-sec/README.md) で人間が判断する**。
 2. **実装・レビューの観点はOWASP Top10とIPAガイドを基礎にする**
    コーディング・コードレビュー（[コミット前セキュリティレビュー](git/pre-commit-review.md) を含む）では、
    [OWASP Top10](standards/owasp-top10.md) の脆弱性カテゴリで該当有無を確認し、該当する場合は
@@ -56,7 +57,7 @@ ai-dso がセキュリティ対策の根拠とする標準・ガイドライン�
 ## 本リポジトリでの実装状況
 
 - コミット前セキュリティレビュー（実装・レビュー段階）: [git/pre-commit-review.md](git/pre-commit-review.md)
-- セキュリティ CI（シークレットスキャン、レビュー実施確認、base-sec 承認確認、ShellCheck、回帰テスト、ワークフロー解析、PR 本文のレビュー記載確認）: [ci/security-ci.md](ci/security-ci.md)
+- セキュリティ CI（シークレットスキャン、レビュー実施確認、base-sec 承認確認、ShellCheck、回帰テスト、ワークフロー解析、PR 本文のレビュー記載確認、依存パッケージの脆弱性スキャン（SCA）、静的解析（SAST））: [ci/security-ci.md](ci/security-ci.md)
 - AI エージェントの権限設定（機密ファイルの読み取り・強制 push・履歴の書き換え等の拒否）: [agent/claude-code.md](agent/claude-code.md)
 - インシデント対応（脆弱性の報告、シークレット漏えい）: [incident/README.md](incident/README.md)、報告窓口は [SECURITY.md](../../../SECURITY.md)
-- SAST・SCA・IaC スキャンなどアプリケーション・インフラ向けの CI、ASVSレベルに基づく受け入れ基準などは、`apps/`・`infra/` の整備に合わせて導入予定。
+- IaC・コンテナイメージのスキャンなどインフラ向けの CI は、`infra/` の整備に合わせて導入予定。

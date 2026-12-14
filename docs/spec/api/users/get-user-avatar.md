@@ -52,7 +52,7 @@
 | Content-Type | 保存したときに判定した形式（`image/png` / `image/jpeg` / `image/webp`） |
 | X-Content-Type-Options | `nosniff` |
 | Content-Disposition | `inline` |
-| Cache-Control | `private, max-age=300` |
+| Cache-Control | `no-store`（個人の情報のためキャッシュさせない。base-sec BS-WEB-05） |
 
 - JSON の共通ルールの例外とする（画像を返すため）。
 

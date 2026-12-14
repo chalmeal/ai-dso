@@ -22,7 +22,7 @@ describe("proxyAvatar（GET /avatars/{userId}）", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("Content-Type")).toBe("image/png");
     expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
-    expect(res.headers.get("Cache-Control")).toBe("private, max-age=300");
+    expect(res.headers.get("Cache-Control")).toBe("no-store");
     expect((await res.arrayBuffer()).byteLength).toBe(10);
 
     const [url, init] = fetchMock.mock.calls[0] as unknown as [URL, RequestInit];

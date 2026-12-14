@@ -732,7 +732,7 @@ describe.skipIf(!databaseUrl || !migrationUrl)("認証 API（結合テスト）"
       expect(got.status).toBe(200);
       expect(got.headers.get("Content-Type")).toBe("image/png");
       expect(got.headers.get("X-Content-Type-Options")).toBe("nosniff");
-      expect(got.headers.get("Cache-Control")).toBe("private, max-age=300");
+      expect(got.headers.get("Cache-Control")).toBe("no-store");
       expect(new Uint8Array(await got.arrayBuffer())).toEqual(image);
 
       // ログインしていない・形式が違う・存在しない
