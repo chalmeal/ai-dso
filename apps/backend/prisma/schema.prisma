@@ -1,0 +1,161 @@
+// Prisma のスキーマ。接続先は prisma.config.ts で設定する。
+//
+// モデル（テーブル）を追加するときは、docs/spec/db/conventions.md に合わせる。
+// - テーブル名は英小文字のスネークケース・複数形にする（@@map）
+// - カラム名は英小文字のスネークケースにする（@map）
+// - 共通カラム id・created_at・updated_at・deleted_at を持たせる
+// - 先に docs/spec/db/tables/ にテーブルの設計書を書く
+//
+// チェック制約・部分一意インデックス・権限（REVOKE）は Prisma のスキーマで書けないため、
+// マイグレーションの SQL に手で書いている（prisma/migrations/）。
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// docs/spec/db/tables/users.md
+model User {
+  id                BigInt    @id @default(autoincrement())
+  userId            String    @unique(map: "uq_users_user_id") @map("user_id") @db.VarChar(20)
+  // 一意制約 uq_users_email は削除されていない行だけを対象にする部分インデックス（マイグレーションの SQL）
+  email             String    @db.VarChar(254)
+  name              String    @db.VarChar(50)
+  role              String    @db.VarChar(20)
+  status            String    @default("invited") @db.VarChar(20)
+  passwordHash      String?   @map("password_hash") @db.VarChar(255)
+  passwordChangedAt DateTime? @map("password_changed_at") @db.Timestamptz(3)
+  isMfaEnabled      Boolean   @default(false) @map("is_mfa_enabled")
+  failedLoginCount  Int       @default(0) @map("failed_login_count")
+  lockedUntil       DateTime? @map("locked_until") @db.Timestamptz(3)
+  lastLoginAt       DateTime? @map("last_login_at") @db.Timestamptz(3)
+  avatarImage       Bytes?    @map("avatar_image")
+  avatarContentType String?   @map("avatar_content_type") @db.VarChar(20)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt         DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  sessions      Session[]
+  authTokens    AuthToken[]
+  mfaChallenges MfaChallenge[]
+  auditLogs     AuditLog[]
+
+  @@index([role, status], map: "idx_users_role_status")
+  @@map("users")
+}
+
+// docs/spec/db/tables/sessions.md
+model Session {
+  id              BigInt    @id @default(autoincrement())
+  userId          BigInt    @map("user_id")
+  tokenHash       String    @unique(map: "uq_sessions_token_hash") @map("token_hash") @db.VarChar(64)
+  ipAddress       String?   @map("ip_address") @db.VarChar(45)
+  userAgent       String?   @map("user_agent") @db.VarChar(512)
+  previousLoginAt DateTime? @map("previous_login_at") @db.Timestamptz(3)
+  lastAccessedAt  DateTime  @default(now()) @map("last_accessed_at") @db.Timestamptz(3)
+  expiresAt       DateTime  @map("expires_at") @db.Timestamptz(3)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade, map: "fk_sessions_user_id")
+  mfaChallenges MfaChallenge[]
+
+  @@index([userId], map: "idx_sessions_user_id")
+  @@index([expiresAt], map: "idx_sessions_expires_at")
+  @@map("sessions")
+}
+
+// docs/spec/db/tables/auth_tokens.md
+model AuthToken {
+  id        BigInt    @id @default(autoincrement())
+  userId    BigInt    @map("user_id")
+  purpose   String    @db.VarChar(20)
+  tokenHash String    @unique(map: "uq_auth_tokens_token_hash") @map("token_hash") @db.VarChar(64)
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  usedAt    DateTime? @map("used_at") @db.Timestamptz(3)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade, map: "fk_auth_tokens_user_id")
+
+  @@index([userId, purpose], map: "idx_auth_tokens_user_id_purpose")
+  @@index([expiresAt], map: "idx_auth_tokens_expires_at")
+  @@map("auth_tokens")
+}
+
+// docs/spec/db/tables/mfa_challenges.md
+model MfaChallenge {
+  id                 BigInt    @id @default(autoincrement())
+  userId             BigInt    @map("user_id")
+  purpose            String    @db.VarChar(20)
+  // 一意制約 uq_mfa_challenges_challenge_token_hash は NULL でない行だけを対象にする部分インデックス（マイグレーションの SQL）
+  challengeTokenHash String?   @map("challenge_token_hash") @db.VarChar(64)
+  sessionId          BigInt?   @map("session_id")
+  codeHmac           String    @map("code_hmac") @db.VarChar(64)
+  codeExpiresAt      DateTime  @map("code_expires_at") @db.Timestamptz(3)
+  expiresAt          DateTime  @map("expires_at") @db.Timestamptz(3)
+  failedAttemptCount Int       @default(0) @map("failed_attempt_count")
+  resendCount        Int       @default(0) @map("resend_count")
+  lastSentAt         DateTime  @default(now()) @map("last_sent_at") @db.Timestamptz(3)
+  usedAt             DateTime? @map("used_at") @db.Timestamptz(3)
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt          DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt          DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade, map: "fk_mfa_challenges_user_id")
+  session Session? @relation(fields: [sessionId], references: [id], onDelete: Cascade, map: "fk_mfa_challenges_session_id")
+
+  @@index([userId, purpose], map: "idx_mfa_challenges_user_id_purpose")
+  @@index([expiresAt], map: "idx_mfa_challenges_expires_at")
+  @@map("mfa_challenges")
+}
+
+// docs/spec/db/tables/audit_logs.md
+// 追記だけにする。アプリ用の DB ユーザー（app）から UPDATE・DELETE の権限を外している（マイグレーションの SQL）
+model AuditLog {
+  id          BigInt    @id @default(autoincrement())
+  actorUserId BigInt?   @map("actor_user_id")
+  action      String    @db.VarChar(50)
+  targetType  String?   @map("target_type") @db.VarChar(30)
+  targetId    String?   @map("target_id") @db.VarChar(64)
+  result      String    @db.VarChar(10)
+  ipAddress   String?   @map("ip_address") @db.VarChar(45)
+  userAgent   String?   @map("user_agent") @db.VarChar(512)
+  detail      Json?
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @default(now()) @map("updated_at") @db.Timestamptz(3)
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  actor User? @relation(fields: [actorUserId], references: [id], onDelete: SetNull, map: "fk_audit_logs_actor_user_id")
+
+  @@index([createdAt], map: "idx_audit_logs_created_at")
+  @@index([actorUserId], map: "idx_audit_logs_actor_user_id")
+  @@index([action], map: "idx_audit_logs_action")
+  @@map("audit_logs")
+}
+
+// docs/spec/db/tables/event_logs.md
+// バッチ・Webhook など、利用者の操作ではないイベントの実行の記録。チェック制約はマイグレーションの SQL
+model EventLog {
+  id         BigInt    @id @default(autoincrement())
+  eventType  String    @map("event_type") @db.VarChar(20)
+  name       String    @db.VarChar(100)
+  status     String    @default("started") @db.VarChar(20)
+  message    String?   @db.VarChar(1000)
+  detail     Json?
+  startedAt  DateTime  @default(now()) @map("started_at") @db.Timestamptz(3)
+  finishedAt DateTime? @map("finished_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt  DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  @@index([startedAt], map: "idx_event_logs_started_at")
+  @@index([eventType, status], map: "idx_event_logs_event_type_status")
+  @@map("event_logs")
+}

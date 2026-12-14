@@ -7,4 +7,6 @@
 
 | ファイル | 業務シナリオ | 対象要件 | 状態 |
 | --- | --- | --- | --- |
-| （なし） | | まだファイルがありません | |
+| [user-onboarding.md](user-onboarding.md) | 利用者の受け入れ（招待から初回ログインまで） | FR-USER-01・02・04・07、FR-AUTH-01・04・11、FR-DASH-01、FR-LOG-01、NFR-OPS-02 | 作成中 |
+| [password-recovery.md](password-recovery.md) | パスワードを忘れたときの復旧 | FR-AUTH-09、NFR-SEC-05、FR-LOG-01 | 作成中 |
+| [account-administration.md](account-administration.md) | アカウントの管理（異動・退職） | FR-USER-01・03・05・06、NFR-SEC-05、FR-LOG-02・04・05、NFR-OPS-03 | 作成中 |

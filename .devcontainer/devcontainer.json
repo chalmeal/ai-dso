@@ -1,0 +1,34 @@
+// ai-dso: 開発環境の定義（詳細: apps/README.md、docs/spec/architecture/application.md）
+{
+  "name": "ai-dso",
+  "dockerComposeFile": "compose.yaml",
+  "service": "app",
+  "workspaceFolder": "/workspaces/ai-dso",
+  "shutdownAction": "stopCompose",
+  "remoteUser": "node",
+  // ホスト側で実行: 開発用 DB のパスワードを生成する
+  "initializeCommand": "bash .devcontainer/initialize.sh",
+  // コンテナ作成後: git hooks の有効化、依存のインストール、マイグレーションの適用
+  "postCreateCommand": "scripts/setup.sh && cd apps && pnpm install --frozen-lockfile && pnpm --filter backend db:deploy",
+  // Claude Code の CLI（Anthropic 公式の feature）。バージョンをここで指定し、
+  // ダイジェストは devcontainer-lock.json で固定する（lock ファイルはコミットする）
+  "features": {
+    "ghcr.io/anthropics/devcontainer-features/claude-code:1.0.5": {}
+  },
+  "forwardPorts": [3000, 8787, "mailpit:8025"],
+  "portsAttributes": {
+    "3000": { "label": "web" },
+    "8787": { "label": "backend" },
+    "mailpit:8025": { "label": "mailpit" }
+  },
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "anthropic.claude-code",
+        "dbaeumer.vscode-eslint",
+        "esbenp.prettier-vscode",
+        "Prisma.prisma"
+      ]
+    }
+  }
+}

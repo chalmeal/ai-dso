@@ -8,3 +8,4 @@
 | パス | 説明 |
 | --- | --- |
 | [conventions.md](conventions.md) | 記載ルール |
+| [application.md](application.md) | アプリケーションの構成（構成要素、技術とバージョン、DB のユーザーと権限、開発環境） |

@@ -32,7 +32,7 @@ flowchart LR
 ## 1. 計画
 
 - 計画は、対応ブランチを作った後、[開発フロー](workflow.md)の「2. 詳細化」の結果をもとに作る。計画の「関連」欄に Issue をリンクする。
-- 計画は [docs/plan/_template.md](../../../docs/plan/_template.md) をもとに作る。ファイル名は `YYYY-MM-DD-<内容を表す英小文字のハイフン区切り>.md`。
+- 計画は [docs/plan/_template.md](../../../docs/plan/_template.md) をもとに作る。置き場所は `docs/plan/YYYYMMDD_<ブランチ名>/<3桁の連番>-<内容を表す英小文字のハイフン区切り>.md` とする（詳細: [docs/plan/README.md](../../../docs/plan/README.md)、[ADR-009](../../../docs/plan/20261208_feat-apps-template/001-plan-directory-layout.md#adr-009-計画はブランチごとのディレクトリに連番のファイルで置く)）。1つのブランチで複数の計画を作ってよい。
 - 少なくとも、背景・目的、対応内容（対象外を含む）、設計方針、セキュリティ上の考慮を書く。
 - セキュリティ上の考慮では、関係する base-sec・pj-sec の項目と、[セキュリティ方針](../security/policy.md) の各フェーズで参照する標準の観点を書く。
   基準と合わない点があれば、先に基準を変える計画を立てる（[tailoring.md](tailoring.md)）。
@@ -41,7 +41,7 @@ flowchart LR
 
 ## 2. 承認
 
-承認は会話で受け、AI が計画ファイルに記録します（[ADR-001](../../../docs/plan/2026-12-08-develop-harness.md#adr-001-計画の承認は会話で受けai-が計画ファイルに記録する)）。
+承認は会話で受け、AI が計画ファイルに記録します（[ADR-001](../../../docs/plan/20261208_chore-dev-workflow/001-develop-harness.md#adr-001-計画の承認は会話で受けai-が計画ファイルに記録する)）。
 
 - **承認とみなすのは、計画に対して人間が明示的に承認の意思を示したときだけ**とする（例：「承認します」「この計画で進めてください」）。
 - 次の場合は承認とみなさない。必要なら、承認するかどうかを改めて確認する。
@@ -70,7 +70,7 @@ flowchart LR
 ## 計画が必要な作業
 
 計画を作るのは、**アプリケーション（`apps/`）とインフラ（`infra/`）の設計・実装**を行うときです
-（[ADR-003](../../../docs/plan/2026-12-08-develop-harness.md#adr-003-計画はアプリケーションとインフラの設計と実装のときに作る)）。
+（[ADR-003](../../../docs/plan/20261208_chore-dev-workflow/001-develop-harness.md#adr-003-計画はアプリケーションとインフラの設計と実装のときに作る)）。
 **迷ったら計画を作ります。**
 
 次の変更では計画は不要です。

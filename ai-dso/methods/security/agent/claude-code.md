@@ -32,7 +32,7 @@ Claude Code がこのリポジトリで行える操作を、プロジェクト�
 | `git add`・`git commit`・`git push` | コミット前のセキュリティレビューは AI に一任し、人間による最終判断は PR で行うため。強制 push は上記の拒否が優先される |
 | `scripts/security-review/record.sh` | 同上。レビュー結果は PR 本文に記載し、PR で人間が確認する（[pre-commit-review.md](../git/pre-commit-review.md)） |
 | `scripts/security-review/pr-summary.sh`、`gh pr create`・`edit`・`view`・`checks` | PR 本文へのレビュー結果の記載と、CI 結果の確認のため |
-| `gh issue view`・`list`・`edit` | [開発フロー](../../develop/workflow.md)の詳細化で、AI が Issue を調査し本文に追記するため（[ADR-008](../../../../docs/plan/2026-12-08-dev-workflow.md#adr-008-ai-による-issue-の閲覧編集を自動許可する)）。編集してよい範囲（指示された Issue の本文への追記だけ）は [AGENTS.md](../../../../AGENTS.md) のルールで担保する |
+| `gh issue view`・`list`・`edit` | [開発フロー](../../develop/workflow.md)の詳細化で、AI が Issue を調査し本文に追記するため（[ADR-008](../../../../docs/plan/20261208_chore-dev-workflow/002-dev-workflow.md#adr-008-ai-による-issue-の閲覧編集を自動許可する)）。編集してよい範囲（指示された Issue の本文への追記だけ）は [AGENTS.md](../../../../AGENTS.md) のルールで担保する |
 
 コミットするのは、ユーザーが明示的に指示したときだけです（[AGENTS.md](../../../../AGENTS.md)）。この点は設定ではなくルールで担保しています。
 
