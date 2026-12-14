@@ -26,6 +26,7 @@ ai-dso は、AIエージェントを開発プロセスの中心的な担い手�
 | [.github/](.github/) | GitHub Actions のセキュリティ CI、Issue・PR テンプレート、ラベルの定義（`labels.json`）、Dependabot 設定（詳細: [セキュリティ CI](ai-dso/methods/security/ci/security-ci.md)） |
 | [.claude/](.claude/) | Claude Code の skill・hook・権限設定（詳細: [Claude Code の権限設定](ai-dso/methods/security/agent/claude-code.md)） |
 | [.shellcheckrc](.shellcheckrc) | ShellCheck の設定 |
+| [.semgrepignore](.semgrepignore) | Semgrep（セキュリティ CI の SAST）の対象外のファイル |
 | [.gitignore](.gitignore) | コミット対象外のファイル（シークレット・認証情報ファイル等） |
 | [SECURITY.md](SECURITY.md) | 脆弱性・シークレット漏えいの報告窓口と対応方針 |
 | [AGENTS.md](AGENTS.md) | AIエージェント向けの共通ルール |

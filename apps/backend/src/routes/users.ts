@@ -104,7 +104,8 @@ export function usersRoute(deps: AppDependencies) {
       "Content-Type": user.avatarContentType,
       "X-Content-Type-Options": "nosniff",
       "Content-Disposition": "inline",
-      "Cache-Control": "private, max-age=300",
+      // 個人の情報（アイコン）のためキャッシュさせない（base-sec BS-WEB-05）
+      "Cache-Control": "no-store",
     });
   });
 

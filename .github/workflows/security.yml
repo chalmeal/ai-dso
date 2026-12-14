@@ -24,6 +24,8 @@ env:
   ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8 # actionlint_1.7.12_linux_amd64.tar.gz
   ZIZMOR_VERSION: 1.33.1
   ZIZMOR_SHA256: 49eb92a95347e7da58c3123e4d5b297dbb6fe8ecc328e9db68df14c08e25e151 # zizmor-1.33.1-py3-none-manylinux_2_28_x86_64.whl
+  # Semgrep CE の公式イメージ（ダイジェストで固定。ADR-027）
+  SEMGREP_IMAGE: semgrep/semgrep:1.188.0@sha256:6b9720fe4840fd9469f9189ce61a8cfa5ff6200c786e7ef5a822c3ec58f880c8
 
 jobs:
   secret-scan:
@@ -150,3 +152,53 @@ jobs:
             -r "$RUNNER_TEMP/zizmor-requirements.txt"
       - name: zizmor
         run: '"$RUNNER_TEMP/zizmor/bin/zizmor" --offline --format=github .'
+
+  dependency-audit:
+    name: "#8 依存パッケージの脆弱性スキャン"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # キャッシュは使わない（キャッシュの汚染を避ける）
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: pnpm audit（High 以上で失敗）
+        working-directory: apps
+        env:
+          # packageManager の版とハッシュで pnpm を取得・検証する
+          COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+        run: |
+          corepack enable
+          pnpm audit --audit-level=high
+
+  sast:
+    name: "#9 静的解析（SAST）"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Semgrep（PR は新たな指摘のみ、それ以外は全体。重大度 ERROR で失敗）
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          args=(scan --metrics=off --disable-version-check --error --severity=ERROR
+            --config=p/javascript --config=p/typescript --config=p/react --config=p/nodejsscan)
+          if [ "$EVENT_NAME" = pull_request ]; then
+            args+=(--baseline-commit "$(git merge-base "$BASE_SHA" "$HEAD_SHA")")
+          fi
+          # コンテナにはトークン・シークレットを渡さない。所有者の違うリポジトリを git が扱えるよう safe.directory を設定する
+          docker run --rm -v "$GITHUB_WORKSPACE:/src" -w /src \
+            -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/src \
+            "$SEMGREP_IMAGE" semgrep "${args[@]}" apps

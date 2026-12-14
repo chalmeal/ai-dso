@@ -77,7 +77,8 @@ shadcn/ui の Sidebar を使う。
 ### 利用者のアイコンの画像
 
 - ブラウザは backend を直接呼ばない。web の Route Handler `GET /avatars/{userId}` が、セッションの Cookie を使って backend の [`GET /users/{userId}/avatar`](../api/users/get-user-avatar.md) を呼び、画像を返す。
-- 画像の URL には `?v=<avatarUpdatedAt>` を付け、アイコンを変えたときにブラウザのキャッシュを使わないようにする。
+- 画像の応答は `Cache-Control: no-store` で、ブラウザにキャッシュさせない（個人の情報のため。base-sec BS-WEB-05）。
+- 画像の URL には `?v=<avatarUpdatedAt>` を付け、アイコンを変えたときに URL が変わるようにする（画面の `<img>` を確実に再取得させるため）。
 - 画像を取得できない（404 など）ときは、ユーザー名の頭文字を表示する。
 - 監査ログの操作者など、他のユーザーのアイコンも同じ方法で表示する。
 

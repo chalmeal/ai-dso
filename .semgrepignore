@@ -1,0 +1,6 @@
+# ai-dso: Semgrep（セキュリティ CI #9）の対象外。生成コード・依存パッケージ・ビルド成果物を除く
+node_modules/
+apps/backend/src/generated/
+apps/backend/dist/
+apps/web/.next/
+apps/web/next-env.d.ts
