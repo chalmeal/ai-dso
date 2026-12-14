@@ -26,3 +26,4 @@ ADR の書き方は [ADR](../../ai-dso/methods/develop/adr.md) を参照して�
 | [20261208_feat-apps-template/002-apps-template.md](20261208_feat-apps-template/002-apps-template.md) | 完了 | apps のテンプレートアプリケーション（backend: Hono + Prisma / web: Next.js）と devcontainer の作成 | ADR-010〜017（ADR-015 は廃止） |
 | [20261208_feat-apps-template/003-app-base-features.md](20261208_feat-apps-template/003-app-base-features.md) | 完了 | テンプレートアプリケーションの基本機能（認証・個人設定・管理者設定）と画面の作成 | ADR-018〜024 |
 | [20261208_feat-apps-template/004-user-csv-import.md](20261208_feat-apps-template/004-user-csv-import.md) | 完了 | CSV でのユーザーの一括登録 | ADR-025 |
+| [20261208_feat-apps-template/005-theme-color.md](20261208_feat-apps-template/005-theme-color.md) | 完了 | テーマカラーを差し替えられるようにする | ADR-026 |

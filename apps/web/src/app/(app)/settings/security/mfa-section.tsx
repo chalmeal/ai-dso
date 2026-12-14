@@ -108,11 +108,9 @@ export function MfaSection({ enabled, required }: { enabled: boolean; required: 
       </div>
       {required && (
         // エラーではなく、切り替えられない理由の案内のため、黄色で表示する
-        <Alert role="status" className="border-amber-300 bg-amber-50 text-amber-900">
+        <Alert role="status" variant="warning">
           <InfoIcon />
-          <AlertDescription className="text-amber-900">
-            すべての利用者に必須のため、変更できません。
-          </AlertDescription>
+          <AlertDescription>すべての利用者に必須のため、変更できません。</AlertDescription>
         </Alert>
       )}
       {error && !dialogOpen && <FormMessage type="error" text={error} />}

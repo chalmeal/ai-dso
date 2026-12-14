@@ -38,9 +38,10 @@ Next.js（App Router）のフロントエンドです。backend にはサーバ�
 - 画面の書体は Noto Sans JP にそろえる（英字・数字も含む。[src/app/layout.tsx](src/app/layout.tsx) で読み込み、`globals.css` の `--font-sans` に指定する）。
 - `next/font/google` を使うため、**ビルドのときに fonts.googleapis.com に接続する**。取得したフォントはアプリから配信し、利用者のブラウザは Google に接続しない（ADR-024）。ビルドの環境から接続できない場合は、`next/font/local` にフォントのファイルを置く方法に替える。
 
-## アプリ名・アイコンの差し替え
+## アプリ名・アイコン・テーマカラーの差し替え
 
 - アプリ名は設定 `APP_NAME`、トップバーのアイコンは [public/app-icon.svg](public/app-icon.svg) を差し替える（同じファイル名にする）。
+- テーマカラーは [src/app/theme.css](src/app/theme.css) の CSS 変数だけを書き換える（ADR-026。手順: [docs/theme.md](docs/theme.md)）。部品やページでは Tailwind の固定の色（`bg-blue-600` など）を使わず、役割の名前（`bg-primary`・`text-warning` など）で色を指定する。
 
 ## リリース情報
 
@@ -107,7 +108,7 @@ Next.js（App Router）のフロントエンドです。backend にはサーバ�
 
 | パス | 説明 |
 | --- | --- |
-| [src/app/](src/app/) | 画面。`(public)/` はログイン前の画面（ログイン、多要素認証、パスワード再発行の申請・再設定、初回パスワード設定）、`(app)/` はログイン後の画面（共通レイアウト、ダッシュボード、個人設定の基本情報・セキュリティ・リリース情報、管理者設定のユーザー（CSV での登録を含む）・監査ログ・イベントログ）、`avatars/` は利用者のアイコンの画像、`session/expired/` はセッションが無効なときの移動先。`globals.css`・`shadcn.css` はスタイル |
+| [src/app/](src/app/) | 画面。`(public)/` はログイン前の画面（ログイン、多要素認証、パスワード再発行の申請・再設定、初回パスワード設定）、`(app)/` はログイン後の画面（共通レイアウト、ダッシュボード、個人設定の基本情報・セキュリティ・リリース情報、管理者設定のユーザー（CSV での登録を含む）・監査ログ・イベントログ）、`avatars/` は利用者のアイコンの画像、`session/expired/` はセッションが無効なときの移動先。`theme.css` はテーマの色（アプリに合わせて書き換える）、`globals.css`・`shadcn.css` は Tailwind CSS と shadcn/ui の設定 |
 | [src/components/](src/components/) | 共通の部品。`app/` は共通レイアウトの部品（サイドバー、アイコンのメニュー、個人設定・管理者設定の画面の中のメニュー）、`admin/` は管理者設定の部品（表、ページング、状態の Badge、ログの補足の表示、日時の入力）、`ui/` は shadcn/ui のコンポーネント。直下はそのほかの部品（フォームのメッセージ、ファイルのアップロードエリアなど） |
 | [src/hooks/](src/hooks/) | React のフック（shadcn/ui の Sidebar が使う画面幅の判定） |
 | [src/proxy.ts](src/proxy.ts) | リクエストの前の処理（CSP の nonce、ログインしていないときの移動） |
@@ -125,7 +126,8 @@ Next.js（App Router）のフロントエンドです。backend にはサーバ�
 | [next.config.ts](next.config.ts) | Next.js の設定（standalone、セキュリティヘッダー、Server Action のボディの上限） |
 | [content/releases/](content/releases/) | リリース情報の Markdown |
 | [public/](public/) | そのまま配信するファイル（トップバーのアプリのアイコン、CSV での登録のひな形） |
-| [components.json](components.json) | shadcn/ui の CLI の設定 |
+| [docs/](docs/) | 手順書（[テーマカラーの変え方](docs/theme.md)） |
+| [components.json](components.json) | shadcn/ui の CLI の設定（`baseColor` は部品を足すときの設定で、アプリの色には効かない） |
 | [postcss.config.mjs](postcss.config.mjs) | PostCSS の設定（Tailwind CSS） |
 | [AGENTS.md](AGENTS.md) | `next dev` が自動で作る AI エージェント向けの Next.js の注意書き（手で編集しない） |
 | [test/](test/) | テスト |

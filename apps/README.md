@@ -27,7 +27,8 @@ pnpm のワークスペースのルートで、バックエンド（Hono）と�
 | `pnpm format` / `pnpm format:check` | Prettier での整形 / 確認 |
 | `pnpm audit` | 依存パッケージの既知の脆弱性の確認 |
 
-3. 最初の管理者を招待する（`pnpm --filter backend user:invite-admin --email <メールアドレス> --name <ユーザー名>`。詳細: [backend の README](backend/README.md#最初の管理者の招待)）。
+3. アプリに合わせて、アプリ名・トップバーのアイコン・テーマカラーを変える（[web の README](web/README.md#アプリ名アイコンテーマカラーの差し替え)）。
+4. 最初の管理者を招待する（`pnpm --filter backend user:invite-admin --email <メールアドレス> --name <ユーザー名>`。詳細: [backend の README](backend/README.md#最初の管理者の招待)）。
 
 ### メール（Mailpit）
 

@@ -53,7 +53,7 @@ export function EventLogTable({ logs, now }: { logs: EventLog[]; now: string }) 
           return duration.running ? `${duration.text}（経過）` : duration.text;
         }
         return (
-          <span className="flex items-center gap-1 text-amber-700 dark:text-amber-400">
+          <span className="flex items-center gap-1 text-warning">
             <TriangleAlertIcon className="size-4" aria-hidden />
             {duration.text}（経過。1 時間を超えています）
           </span>

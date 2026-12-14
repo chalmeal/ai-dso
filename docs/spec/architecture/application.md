@@ -78,7 +78,7 @@ sequenceDiagram
 | lint・整形 | ESLint、Prettier | ADR-012 |
 | パスワードのハッシュ | Argon2id（`@node-rs/argon2`） | [計画 003](../../plan/20261208_feat-apps-template/003-app-base-features.md) |
 | メールの送信 | nodemailer（SMTP） | 計画 003 |
-| UI | Tailwind CSS v4、shadcn/ui（Radix UI）、lucide-react、Sonner | 計画 003 |
+| UI | Tailwind CSS v4、shadcn/ui（Radix UI）、lucide-react、Sonner。色は web の `src/app/theme.css` の CSS 変数で決め、ビルドのときに反映する（ADR-026） | 計画 003、計画 005 |
 | フォーム | react-hook-form、`@hookform/resolvers`、zod | 計画 003 |
 | 一覧の表 | `@tanstack/react-table` | 計画 003 |
 | リリース情報の表示 | react-markdown、yaml | 計画 003 |
