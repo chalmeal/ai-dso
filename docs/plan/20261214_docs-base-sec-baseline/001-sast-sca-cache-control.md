@@ -2,10 +2,10 @@
 
 | 項目 | 内容 |
 | --- | --- |
-| 状態 | 承認済み |
+| 状態 | 完了 |
 | 作成日 | 2026-12-14 |
 | 承認 | mizusawa |
-| 完了日 | |
+| 完了日 | 2026-12-14 |
 | 関連 | [base-sec](../../security/base-sec/baseline.md) BS-CICD-07・BS-CICD-10・BS-WEB-05 |
 
 ## 背景・目的
@@ -151,6 +151,7 @@ web の画面（ログイン後の画面）は、Next.js が動的な描画の�
 - 現在のコード全体への Semgrep の解析は、開発環境に Docker・pip がないため、ブランチの push 後に CI の手動実行（workflow_dispatch）で行った。
   - 1 回目: 11 件の指摘（重大度 `ERROR`）で失敗。`--severity=ERROR` が Semgrep 1.188.0 で機能することを確認できた。指摘はすべて njsscan の `hardcoded_secrets.node_secret`・`node_password` によるもので、テストのダミー値（`apps/backend/test/` の 4 ファイル、`apps/web/test/password-schema.test.ts`）と画面の文言（`apps/web/src/lib/messages.ts`、`apps/web/src/app/(app)/settings/security/actions.ts`）の誤検知だった。
   - 計画では誤検知を行ごとに `nosemgrep` で抑制する予定だったが、人間の承認を得て、この 2 つのルールを `--exclude-rule` で除外する方針に変更した（設計方針・ADR-027 に反映）。
+  - 2 回目（除外後）: #1・#4・#5・#6・#8・#9 のすべてが成功（#2・#3 は PR 以外では実行しない）。
 
 ### 抑制した Semgrep の指摘
 
