@@ -4,7 +4,8 @@
 `--no-verify` や hooks 未設定の環境では素通りします。セキュリティ CI は、同じ確認を **GitHub 上の PR でも** 実行し、
 手元での回避を検出します（[DevSecOpsGuideline](../standards/devsecops-guideline.md): サーバ側で同じ確認を行う）。
 
-定義: [.github/workflows/security.yml](../../../../.github/workflows/security.yml)（#1〜#6、#8、#9）、[.github/workflows/pr-review-record.yml](../../../../.github/workflows/pr-review-record.yml)（#7）
+定義: [.github/workflows/security.yml](../../../../.github/workflows/security.yml)（#1〜#6、#8、#9）、[.github/workflows/pr-review-record.yml](../../../../.github/workflows/pr-review-record.yml)（#7）。
+取り込み先で ai-dso との差分を確認するワークフローは、[取り込み先での ai-dso との差分の確認](#取り込み先での-ai-dso-との差分の確認)を参照してください。
 
 ## 実行タイミング
 
@@ -24,7 +25,7 @@
 | 2 | コミット前レビューの実施確認 | PR の各コミットに `Security-Review` トレーラーがあるか確認する。ないコミットはエラー。`skipped`、レビュー後の内容変化（rebase など）、Dependabot のコミットは警告 | 該当コミットをレビューしてコミットし直す | baseline §1 |
 | 3 | base-sec の承認確認 | PR の範囲で base-sec を変更している場合、変更したファイルの変更履歴に記入済みの行が追加されているか確認する | 変更者本人が変更履歴に記入する | base-sec 変更ルール |
 | 4 | シェルスクリプトの静的解析 | ShellCheck で `*.sh` と `.githooks/` を解析する（設定: [.shellcheckrc](../../../../.shellcheckrc)） | 指摘を修正する | DevSecOps（SAST） |
-| 5 | セキュリティの仕組みの回帰テスト | [tests/security-review/run-tests.sh](../../../../tests/security-review/run-tests.sh) で git hooks・Claude Code hook・CI 用スクリプトの動作を確認する | 仕組みの不具合を修正する | Top10 A10（フェイルクローズの維持） |
+| 5 | セキュリティの仕組みの回帰テスト | [tests/security-review/run-tests.sh](../../../../tests/security-review/run-tests.sh) で git hooks・Claude Code hook・CI 用スクリプトの動作を、[tests/ai-dso-sync/run-tests.sh](../../../../tests/ai-dso-sync/run-tests.sh) で取り込み先との同期の仕組み（base-sec を AI が取り込めないこと、タグの付け替えの検出を含む）の動作を確認する | 仕組みの不具合を修正する | Top10 A10（フェイルクローズの維持） |
 | 6 | ワークフロー定義の静的解析 | actionlint と zizmor でワークフローと Dependabot の設定を解析する | 指摘を修正する | CICD-SEC-4 |
 | 7 | PR のセキュリティレビュー記載確認 | PR 本文に「## セキュリティレビュー」節があり、PR の各コミットのレビューのハッシュ（`Security-Review` の先頭12桁）が記載されているか確認する。トレーラーのないコミットは #2 で扱う | `scripts/security-review/pr-summary.sh` で生成し直して本文を更新する | 人による最終判断（PR）の材料 |
 | 8 | 依存パッケージの脆弱性スキャン（SCA） | `apps/` で `pnpm audit --audit-level=high` を実行し、High 以上の既知の脆弱性があれば失敗する | 修正版に更新する。親のパッケージが固定している場合は `pnpm-workspace.yaml` の `overrides` で上げ、理由を書く。期限は[インシデント対応](../incident/response.md)の重大度に従う | base-sec BS-CICD-07、Top10 A03 |
@@ -54,6 +55,7 @@
 
 ```bash
 tests/security-review/run-tests.sh                                   # #5 回帰テスト
+tests/ai-dso-sync/run-tests.sh                                       # #5 回帰テスト（同期の仕組み）
 base="$(git merge-base origin/master HEAD)"
 scripts/security-review/ci-check-trailers.sh "$base" HEAD             # #2
 scripts/security-review/base-sec-status.sh "$base" HEAD               # #3
@@ -66,6 +68,22 @@ docker run --rm -v "$PWD:/src" -w /src semgrep/semgrep:<版>@sha256:<ダイジ�
   --exclude-rule=ajinabraham.njsscan.generic.hardcoded_secrets.node_secret \
   --exclude-rule=ajinabraham.njsscan.generic.hardcoded_secrets.node_password apps   # #9（Docker が使える環境で）
 ```
+
+## 取り込み先での ai-dso との差分の確認
+
+定義: [.github/workflows/ai-dso-sync-check.yml](../../../../.github/workflows/ai-dso-sync-check.yml)
+
+ai-dso を導入したリポジトリ（取り込み先）で、ai-dso から取り込んだファイルが、取り込んだ版と一致しているかを確認します
+（[既存のリポジトリへの導入と同期](../../develop/adoption.md)）。`.ai-dso/lock` がないリポジトリ（ai-dso 自身）では何もしません。
+
+| タイミング | 確認内容 |
+| --- | --- |
+| PR の作成時、PR へのコミットの push 時 | `sync` のファイルの改変・余分なファイル、`sync`・`adapt` のファイルの配置漏れ（`sync.sh check`） |
+| 毎週月曜 9:00（日本時間）、手動 | 上記に加えて、ai-dso の新しい版の有無 |
+
+- 問題があればジョブを失敗させ、結果をジョブのサマリーに書きます。Issue は起票しません（権限は `contents: read` だけ）。
+- ai-dso はトークンなしで取得します（[ADR-032](../../../../docs/plan/20261214_chore-ai-dso-sync/001-ai-dso-sync.md#adr-032-ai-dso-が-private-の間は取り込み先の-ci-に-ai-dso-を読むトークンを置かない)）。ai-dso が private の間は取得に失敗するため、取り込み先では public になってから有効にします。
+- 取得した ai-dso のファイルは比較・コピーするだけで、実行しません。取得したタグが `.ai-dso/lock` のコミット SHA と違えば失敗します（タグの付け替えの検出）。
 
 ## 限界と補完策
 

@@ -28,3 +28,4 @@ ADR の書き方は [ADR](../../ai-dso/methods/develop/adr.md) を参照して�
 | [20261208_feat-apps-template/004-user-csv-import.md](20261208_feat-apps-template/004-user-csv-import.md) | 完了 | CSV でのユーザーの一括登録 | ADR-025 |
 | [20261208_feat-apps-template/005-theme-color.md](20261208_feat-apps-template/005-theme-color.md) | 完了 | テーマカラーを差し替えられるようにする | ADR-026 |
 | [20261214_docs-base-sec-baseline/001-sast-sca-cache-control.md](20261214_docs-base-sec-baseline/001-sast-sca-cache-control.md) | 完了 | SAST・SCA の CI と Cache-Control の対応（base-sec BS-CICD-07・10、BS-WEB-05） | ADR-027 |
+| [20261214_chore-ai-dso-sync/001-ai-dso-sync.md](20261214_chore-ai-dso-sync/001-ai-dso-sync.md) | 完了 | ai-dso の手法を既存のリポジトリに導入し、差分を同期する仕組み | ADR-028〜033 |

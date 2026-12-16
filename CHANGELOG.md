@@ -1,0 +1,23 @@
+# CHANGELOG
+
+ai-dso の版ごとの変更点です。取り込み先に配る変更（[.ai-dso/manifest.tsv](.ai-dso/manifest.tsv) の対象）を記録します。
+版の規則と取り込みの手順は [既存のリポジトリへの導入と同期](ai-dso/methods/develop/adoption.md) を参照してください。
+
+- 版は `vMAJOR.MINOR.PATCH`。タグは ai-dso の管理者が付けます。
+- MAJOR の版には、取り込み先で必要な対応を「取り込み先での対応」に書きます。
+- タグを付ける前の変更は「未リリース」に書き、タグを付けるときに版と日付の見出しに変えます。
+
+## 未リリース（v1.0.0 の予定）
+
+最初の版です。取り込み先には、[初回導入](ai-dso/methods/develop/adoption.md#初回導入)の手順で導入します。
+
+### 含まれるもの
+
+- 開発手法: 開発フロー（起案 → 詳細化 → 対応 → レビュー）、AI駆動ハーネス（計画 → 承認 → 実装 → 記録）、ADR、プロジェクト裁量の範囲、設計原則（`ai-dso/methods/`）
+- セキュリティ: セキュリティ方針と参照する標準、base-sec（ID 付きの共通基準）、pj-sec のひな形
+- 仕組み: コミット前セキュリティレビュー（skill・git hooks・Claude Code hook）、プロンプトの認証情報検査、セキュリティ CI（#1〜#9）、PR のセキュリティレビュー記載確認
+- 導入と同期: ファイルの分類（manifest）、`scripts/ai-dso-sync/`（`check`・`init`・`apply`・`apply-base-sec`・`fetch`）、`/ai-dso-sync` スキル、ai-dso-sync-check ワークフロー
+
+### 取り込み先での対応
+
+- 初回導入のため、[初回導入](ai-dso/methods/develop/adoption.md#初回導入)の手順に従う。
