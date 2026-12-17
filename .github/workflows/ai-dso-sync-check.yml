@@ -1,0 +1,74 @@
+# ai-dso: 取り込み先で、ai-dso から取り込んだファイルの改変と、ai-dso の新しい版を検出する
+# .ai-dso/lock がないリポジトリ（ai-dso 自身）では何もしない。
+# ai-dso はトークンなしで取得する（ADR-032）。ai-dso が public になってから取り込み先で有効にする。
+# 詳細: ai-dso/methods/develop/adoption.md
+name: ai-dso-sync-check
+
+on:
+  pull_request:
+  schedule:
+    - cron: "0 0 * * 1" # 毎週月曜 9:00（日本時間）に新しい版を確認
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sync-check:
+    name: ai-dso との差分の確認
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: 差分の確認
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          GIT_TERMINAL_PROMPT: "0"
+        run: |
+          if [ ! -f .ai-dso/lock ]; then
+            echo "[ai-dso] .ai-dso/lock がないため確認しません（ai-dso 自身、または未導入のリポジトリ）。"
+            exit 0
+          fi
+          work="$(mktemp -d "$RUNNER_TEMP/ai-dso.XXXXXX")"
+          version="$(sed -n 's/^version=//p' .ai-dso/lock | head -n 1)"
+          if ! scripts/ai-dso-sync/fetch.sh "$version" "$work/pinned" >/dev/null; then
+            echo "::error::ai-dso を取得できませんでした。ai-dso が public か、.ai-dso/lock の url と version が正しいかを確認してください。"
+            exit 1
+          fi
+          # PR では取り込み先での改変だけを確認する（新しい版の有無は PR の内容と関係しないため）
+          args=("$work/pinned")
+          if [ "$EVENT_NAME" != pull_request ]; then
+            if ! scripts/ai-dso-sync/fetch.sh latest "$work/latest" >/dev/null; then
+              echo "::error::ai-dso の最新の版を取得できませんでした。"
+              exit 1
+            fi
+            args+=("$work/latest")
+          fi
+          rc=0
+          scripts/ai-dso-sync/sync.sh check "${args[@]}" > "$work/report.txt" || rc=$?
+          cat "$work/report.txt"
+          {
+            echo "## ai-dso との差分"
+            echo
+            echo '```text'
+            cat "$work/report.txt"
+            echo '```'
+            case "$rc" in
+              0) echo; echo "問題はありません。" ;;
+              1) echo; echo "ai-dso から取り込んだファイルが、取り込んだ版と一致しません。取り込み先では sync のファイルを直接変更せず、変更は ai-dso に提案してください。base-sec の取り込み漏れの場合は、人間が scripts/ai-dso-sync/sync.sh apply-base-sec を実行してください。" ;;
+              3) echo; echo "ai-dso に新しい版があります。手元で /ai-dso-sync スキルを使って取り込んでください。" ;;
+            esac
+          } >> "$GITHUB_STEP_SUMMARY"
+          case "$rc" in
+            0) ;;
+            1) echo "::error::ai-dso から取り込んだファイルの改変・配置漏れがあります（ジョブのサマリーを参照）。"; exit 1 ;;
+            3) echo "::error::ai-dso に新しい版があります（ジョブのサマリーを参照）。"; exit 1 ;;
+            *) echo "::error::差分の確認に失敗しました（終了コード ${rc}）。"; exit 1 ;;
+          esac

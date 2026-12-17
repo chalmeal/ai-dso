@@ -1,0 +1,42 @@
+# ai-dso: 取り込み先に配るファイルの一覧（ADR-029）
+# 形式: <分類><TAB><パス>。パスが / で終わる場合は、そのディレクトリの配下のすべてのファイル。
+#   sync : 取り込み先でも ai-dso と完全に一致させる。取り込み先では直接変更せず、変更は ai-dso に提案する
+#          （docs/security/base-sec/ は人間が sync.sh apply-base-sec で取り込む。ADR-031）
+#   adapt: 取り込み先の事情に合わせて調整して取り込む（AI が版の間の差分を反映する）
+#   seed : 導入時に1回だけ置き、以後は取り込み先が持つ
+# ここにないファイル（apps/・infra/・.devcontainer/・ルートの README.md など）は配らない。
+# 詳細: ai-dso/methods/develop/adoption.md
+
+sync	ai-dso/
+sync	docs/security/base-sec/
+sync	docs/plan/_template.md
+sync	scripts/security-review/
+sync	scripts/ai-dso-sync/
+sync	scripts/setup.sh
+sync	scripts/setup-labels.sh
+sync	.githooks/
+sync	.claude/hooks/
+sync	.claude/skills/pre-commit-security-review/
+sync	.claude/skills/ai-dso-sync/
+sync	tests/security-review/
+sync	tests/ai-dso-sync/
+sync	.github/workflows/pr-review-record.yml
+sync	.github/workflows/ai-dso-sync-check.yml
+sync	.ai-dso/manifest.tsv
+
+adapt	AGENTS.md
+adapt	CLAUDE.md
+adapt	SECURITY.md
+adapt	.claude/settings.json
+adapt	.github/workflows/security.yml
+adapt	.github/ISSUE_TEMPLATE/
+adapt	.github/pull_request_template.md
+adapt	.github/labels.json
+adapt	.github/dependabot.yml
+adapt	.gitignore
+adapt	.shellcheckrc
+adapt	.semgrepignore
+
+seed	docs/security/README.md
+seed	docs/security/pj-sec/
+seed	tests/README.md

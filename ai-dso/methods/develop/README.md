@@ -25,6 +25,7 @@ ai-dso の開発手法は、プロジェクトの特性に合わせて選んで�
 | [harness.md](harness.md) | AI駆動ハーネス：計画 → 承認 → 実装 → 記録の手順、承認とみなす条件、計画が必要な作業 |
 | [adr.md](adr.md) | 意思決定の記録（ADR）：ADR にする決定の基準、書き方、置き換え方 |
 | [tailoring.md](tailoring.md) | プロジェクト裁量の範囲と、security・operation の基準と合わないときの手順 |
+| [adoption.md](adoption.md) | 既存のリポジトリへの導入（AI への指示例と AI が行う手順）と、ai-dso の更新の取り込み（同期）、版の規則 |
 | [design-principles.md](design-principles.md) | 設計原則（Twelve-Factor App 由来）：設定の分離、バックエンドサービス、ログ、環境差分の最小化。実装パターンと確認観点（プロジェクト裁量） |
 
 計画と ADR の置き場所は [docs/plan/](../../../docs/plan/README.md) です。

@@ -125,6 +125,8 @@ jobs:
           persist-credentials: false
       - name: テストの実行
         run: tests/security-review/run-tests.sh
+      - name: ai-dso との同期の仕組みのテスト
+        run: tests/ai-dso-sync/run-tests.sh
 
   workflow-lint:
     name: "#6 ワークフロー定義の静的解析"

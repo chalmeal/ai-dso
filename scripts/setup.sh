@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
 git config core.hooksPath .githooks
-chmod +x .githooks/* scripts/*.sh scripts/security-review/*.sh .claude/hooks/*.sh
+chmod +x .githooks/* scripts/*.sh scripts/security-review/*.sh scripts/ai-dso-sync/*.sh .claude/hooks/*.sh
 
 echo "[ai-dso] git hooks を有効化しました (core.hooksPath=.githooks)"
 

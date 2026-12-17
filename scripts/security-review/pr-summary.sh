@@ -2,7 +2,8 @@
 # ai-dso: PR 本文に記載する「セキュリティレビュー」節を、各コミットのレビュー記録から生成する
 #
 # 使い方: scripts/security-review/pr-summary.sh [<base> [<head>]]
-#   既定は origin/master と HEAD。<base> と <head> のマージベースから <head> までのコミットを対象にする。
+#   既定はリモートの既定ブランチ（origin/HEAD）と HEAD。origin/HEAD がない場合は <base> を指定する
+#   （または git remote set-head origin --auto で設定する）。<base> と <head> のマージベースから <head> までのコミットを対象にする。
 #   出力（Markdown）を PR 本文に貼り付ける。PR にコミットを追加したら、生成し直して本文を更新する。
 #
 # レビュー記録（.git/ai-dso/security-reviews/<tree>.md）はローカルにしかないため、レビューした環境で実行する。
@@ -11,7 +12,14 @@ set -euo pipefail
 
 cd "$(git rev-parse --show-toplevel)"
 
-base_ref="${1:-origin/master}"
+if [ -n "${1:-}" ]; then
+  base_ref="$1"
+elif git rev-parse --verify --quiet refs/remotes/origin/HEAD >/dev/null; then
+  base_ref=origin/HEAD
+else
+  echo "[ai-dso] リモートの既定ブランチ（origin/HEAD）が分かりません。比較の起点を引数で指定するか、git remote set-head origin --auto を実行してください。" >&2
+  exit 64
+fi
 head_ref="${2:-HEAD}"
 for ref in "$base_ref" "$head_ref"; do
   if ! git rev-parse --verify --quiet "${ref}^{commit}" >/dev/null; then

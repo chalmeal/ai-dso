@@ -19,8 +19,9 @@ ai-dso は、AIエージェントを開発プロセスの中心的な担い手�
 | [apps/](apps/README.md) | 手法を適用するアプリケーション |
 | [infra/](infra/README.md) | インフラ定義（IaC） |
 | [docs/](docs/README.md) | 補足ドキュメント（計画と意思決定の記録、セキュリティ基準） |
-| [scripts/](scripts/) | セットアップ・セキュリティレビュー用スクリプト（`setup.sh` でクローン後の初期設定、`setup-labels.sh` で GitHub のラベル作成） |
-| [tests/](tests/README.md) | リポジトリの仕組み（セキュリティレビュー等）のテスト |
+| [scripts/](scripts/) | セットアップ・セキュリティレビュー・同期用スクリプト（`setup.sh` でクローン後の初期設定、`setup-labels.sh` で GitHub のラベル作成、`ai-dso-sync/` で取り込み先との差分の検出・取り込み） |
+| [tests/](tests/README.md) | リポジトリの仕組み（セキュリティレビュー、取り込み先との同期）のテスト |
+| [.ai-dso/](.ai-dso/manifest.tsv) | 既存のリポジトリに配るファイルの一覧（`manifest.tsv`。詳細: [既存のリポジトリへの導入と同期](ai-dso/methods/develop/adoption.md)） |
 | [.githooks/](.githooks/) | git hooks（コミット前のシークレット検出・セキュリティレビュー検証） |
 | [.devcontainer/](.devcontainer/devcontainer.json) | 開発環境（devcontainer。開発用コンテナと PostgreSQL。詳細: [アプリケーション構成](docs/spec/architecture/application.md)） |
 | [.github/](.github/) | GitHub Actions のセキュリティ CI、Issue・PR テンプレート、ラベルの定義（`labels.json`）、Dependabot 設定（詳細: [セキュリティ CI](ai-dso/methods/security/ci/security-ci.md)） |
@@ -28,6 +29,7 @@ ai-dso は、AIエージェントを開発プロセスの中心的な担い手�
 | [.shellcheckrc](.shellcheckrc) | ShellCheck の設定 |
 | [.semgrepignore](.semgrepignore) | Semgrep（セキュリティ CI の SAST）の対象外のファイル |
 | [.gitignore](.gitignore) | コミット対象外のファイル（シークレット・認証情報ファイル等） |
+| [CHANGELOG.md](CHANGELOG.md) | ai-dso の版ごとの変更点（取り込み先に配る変更） |
 | [SECURITY.md](SECURITY.md) | 脆弱性・シークレット漏えいの報告窓口と対応方針 |
 | [AGENTS.md](AGENTS.md) | AIエージェント向けの共通ルール |
 | [CLAUDE.md](CLAUDE.md) | Claude Code 用設定（AGENTS.md を参照） |
@@ -38,3 +40,5 @@ ai-dso は、AIエージェントを開発プロセスの中心的な担い手�
 >
 > テンプレート・クローンから新しいリポジトリを作成した場合は、`scripts/setup-labels.sh` も1回実行してください。
 > GitHub はラベルを引き継がないため、開発フローの種別ラベル（feat / fix / bug / docs / chore / hotfix など）を作成します。
+>
+> 既存のリポジトリに ai-dso を導入する場合と、導入後に ai-dso の更新を取り込む場合は、[既存のリポジトリへの導入と同期](ai-dso/methods/develop/adoption.md) を参照してください。
