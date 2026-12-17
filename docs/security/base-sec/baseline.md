@@ -29,7 +29,7 @@
 | BS-PROC-02 | Critical / High の指摘がある変更は、修正するまでコミットしない。Medium の指摘は、妥当な理由を人間が確認して承認した場合に限りコミットできる。 |
 | BS-PROC-03 | レビュー・hooks の回避（`--no-verify`、`AIDSO_SKIP_SECURITY_REVIEW` 等）は、障害対応等やむを得ない場合に限り、**人間が**判断し、理由を記録して行う。事後に必ずレビューを実施する。AIエージェントは回避しない。base-sec 変更の承認確認は回避の対象外とする。 |
 | BS-PROC-04 | PR は、[セキュリティ CI](../../../ai-dso/methods/security/ci/security-ci.md) がすべて成功し、人間が承認するまでマージできないようにする。承認とマージは PR の作成者本人が行ってもよい（個人での開発を想定）。AIエージェントは PR を承認・マージしない。既定ブランチへ直接 push しない。リモートでは、ブランチ保護でセキュリティ CI を必須のステータスチェックにし、PR を経ない変更を禁止する。 |
-| BS-PROC-05 | セキュリティの仕組みと基準（`.github/`、`scripts/security-review/`、`.githooks/`、`.claude/`、`docs/security/base-sec/`）の変更は、PR で人間が内容を確認してからマージする（BS-PROC-04 のとおり、作成者本人の確認でもよい）。CODEOWNERS 等による責任者のレビューを必須とするかどうかは、pj-sec で定める。 |
+| BS-PROC-05 | セキュリティの仕組みと基準（`.github/`、`scripts/security-review/`、`.githooks/`、`.githooks.local/`（取り込み先の git hooks）、`.claude/`、`docs/security/base-sec/`）の変更は、PR で人間が内容を確認してからマージする（BS-PROC-04 のとおり、作成者本人の確認でもよい）。CODEOWNERS 等による責任者のレビューを必須とするかどうかは、pj-sec で定める。 |
 | BS-PROC-06 | アプリケーション・インフラの計画には、該当する ASVS の章・目標レベル・想定する脅威と対策を記載する（[計画のひな形](../../plan/_template.md)）。 |
 | BS-PROC-07 | GitHub 等の開発基盤のアカウントは MFA を必須とする。リポジトリの権限は最小とし、定期的に見直す。 |
 
@@ -218,3 +218,4 @@
 | --- | --- | --- | --- |
 | 2026-12-08 | mizusawa | mizusawa | 初版作成 |
 | 2026-12-14 | mizusawa | mizusawa | 基準に ID を付与し、合否を判定できる具体的な基準に拡充。ASVS は L2 までを必須とし L3 は pj-sec で定める。自前の認証での MFA 必須（外部 IdP は不要）を明記。§6 脆弱性管理・インシデント対応、§7 環境・運用を新設。SSRF・オープンリダイレクト・デシリアライズ・再認証・キャッシュ・データ保護（2.9 新設）・サポート切れ・SAST・開発基盤のアカウント・本番の設定の基準を追加。BS-PROC-04・05 を個人での開発でも運用できる内容（作成者本人の承認・マージを可とし、CODEOWNERS の必須化は pj-sec で定める）に修正 |
+| 2026-12-17 | mizusawa | mizusawa | BS-PROC-05 の対象に、取り込み先の git hooks（`.githooks.local/`）を追加 |
