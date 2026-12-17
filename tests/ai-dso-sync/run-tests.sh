@@ -41,10 +41,11 @@ nocc() { env -u CLAUDECODE "$@"; } # 人間が実行する場合（Claude Code �
 UP="$WORK/upstream"
 gitinit "$UP"
 cd "$UP" || exit 1
-put .ai-dso/manifest.tsv "$(printf '# test\nsync\tmethods/\nsync\tdocs/security/base-sec/\nsync\ttool.sh\nsync\t.ai-dso/manifest.tsv\nadapt\tAGENTS.md\nadapt\t.github/workflows/security.yml\nseed\tdocs/security/pj-sec/')"
+put .ai-dso/manifest.tsv "$(printf '# test\nsync\tmethods/\nsync\tdocs/security/base-sec/\nsync\ttool.sh\nsync\t.githooks/\nsync\t.ai-dso/manifest.tsv\nadapt\tAGENTS.md\nadapt\t.github/workflows/security.yml\nseed\tdocs/security/pj-sec/')"
 put methods/a.md "a v1"
 put methods/b.md "b v1"
 put tool.sh "echo tool"; chmod +x tool.sh
+put .githooks/pre-commit "echo hook"; chmod +x .githooks/pre-commit
 put docs/security/base-sec/baseline.md "base v1"
 put AGENTS.md "agents v1"
 put .github/workflows/security.yml "ci v1"
@@ -58,7 +59,7 @@ put methods/c.md "c v2"
 put AGENTS.md "agents v2"
 put docs/security/base-sec/baseline.md "base v2"
 git rm -q tool.sh
-put .ai-dso/manifest.tsv "$(printf '# test\nsync\tmethods/\nsync\tdocs/security/base-sec/\nsync\t.ai-dso/manifest.tsv\nadapt\tAGENTS.md\nadapt\t.github/workflows/security.yml\nseed\tdocs/security/pj-sec/')"
+put .ai-dso/manifest.tsv "$(printf '# test\nsync\tmethods/\nsync\tdocs/security/base-sec/\nsync\t.githooks/\nsync\t.ai-dso/manifest.tsv\nadapt\tAGENTS.md\nadapt\t.github/workflows/security.yml\nseed\tdocs/security/pj-sec/')"
 git add -A && git commit -q -m v2 && git tag -a v1.1.0 -m v1.1.0
 V2="$(git rev-parse HEAD)"
 git clone -q --branch v1.0.0 "$UP" "$WORK/up-v1" 2>/dev/null
@@ -87,7 +88,10 @@ rm -r methods
 put docs/security/pj-sec/project.md "target pj"
 check "内容の違う seed のファイルがあれば失敗" 1 "$(rc "$SYNC" init "$WORK/up-v1" "$UP" v1.0.0 "$V1")"
 rm -r docs
-check "導入できる" 0 "$(rc "$SYNC" init "$WORK/up-v1" "$UP" v1.0.0 "$V1")"
+put .githooks/pre-push "target own hook"; chmod +x .githooks/pre-push
+check "sync の .githooks/ に独自のフックがあれば失敗" 1 "$(rc "$SYNC" init "$WORK/up-v1" "$UP" v1.0.0 "$V1")"
+mkdir -p .githooks.local; mv .githooks/pre-push .githooks.local/pre-push; rmdir .githooks
+check "導入できる（独自のフックは .githooks.local/ に移せば衝突しない）" 0 "$(rc "$SYNC" init "$WORK/up-v1" "$UP" v1.0.0 "$V1")"
 check "  sync のファイルを配置" "a v1" "$(cat methods/a.md)"
 check "  実行権限を保つ" yes "$(if [ -x tool.sh ]; then echo yes; else echo no; fi)"
 check "  seed のファイルを配置" "pj template" "$(cat docs/security/pj-sec/project.md)"
@@ -95,6 +99,7 @@ check "  取り込み先にない adapt のファイルを配置" "ci v1" "$(cat
 check "  既存の adapt のファイルは上書きしない" "target own rules" "$(cat AGENTS.md)"
 check "  base-sec は配置しない" no "$(exists docs/security/base-sec/baseline.md)"
 check "  manifest にないファイルは配置しない" "target" "$(cat README.md)"
+check "  .githooks.local/ の独自のフックはそのまま" "target own hook" "$(cat .githooks.local/pre-push)"
 check "  lock に版を記録" "v1.0.0" "$(sed -n 's/^version=//p' .ai-dso/lock)"
 check "  lock にコミットを記録" "$V1" "$(sed -n 's/^commit=//p' .ai-dso/lock)"
 check "導入済みなら init は失敗" 1 "$(rc "$SYNC" init "$WORK/up-v1" "$UP" v1.0.0 "$V1")"

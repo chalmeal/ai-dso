@@ -6,6 +6,10 @@ cd "$(git rev-parse --show-toplevel)"
 
 git config core.hooksPath .githooks
 chmod +x .githooks/* scripts/*.sh scripts/security-review/*.sh scripts/ai-dso-sync/*.sh .claude/hooks/*.sh
+# 取り込み先の git hooks（ADR-034）。ないとき・シンボリックリンクのときは何もしない
+if [ -d .githooks.local ] && [ ! -L .githooks.local ]; then
+  find .githooks.local -maxdepth 1 -type f -exec chmod +x {} +
+fi
 
 echo "[ai-dso] git hooks を有効化しました (core.hooksPath=.githooks)"
 

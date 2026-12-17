@@ -229,6 +229,89 @@ scripts/security-review/ci-check-pr-body.sh "$APPROVED" HEAD <<< "$summary" >/de
 out="$(scripts/security-review/ci-check-pr-body.sh "$APPROVED" HEAD <<< $'## x\n::error::injected' 2>&1)"
 grep -q 'injected' <<< "$out"; check "PR 本文を出力しない" 1 $?
 
+echo "== M. 取り込み先の git hooks（.githooks.local/） =="
+git reset -q --hard "$APPROVED"
+MARK="$(git rev-parse --absolute-git-dir)/aidso-test-marks"; mkdir -p "$MARK"
+REMOTE="$(git rev-parse --absolute-git-dir)/aidso-test-remote.git"; git init -q --bare "$REMOTE"
+git remote add origin "$REMOTE"
+LH=.githooks.local
+lh() { # <フック名> <本体>：取り込み先のフックを作る（実行権限付き）
+  mkdir -p "$LH"; printf '#!/usr/bin/env bash\n%s\n' "$2" > "$LH/$1"; chmod +x "$LH/$1"
+}
+marked() { if [ -e "$MARK/$1" ]; then echo yes; else echo no; fi; }
+clear_marks() { find "$MARK" -maxdepth 1 -type f -delete; }
+push_rc() { git push -q origin HEAD:refs/heads/main >/dev/null 2>&1; echo $?; }
+prepush_rc() { .githooks/pre-push origin "$REMOTE" </dev/null >/dev/null 2>&1; echo $?; }
+
+check "取り込み先のフックがなければ push できる" 0 "$(push_rc)"
+mkdir -p "$LH"
+check "空の .githooks.local/ でも push できる" 0 "$(prepush_rc)"
+echo m1 > docs/other/m1.md; git add docs/other/m1.md; commit "m1"
+check "取り込み先のフックがなければコミットできる（従来どおり）" 0 $?
+lh pre-push "printf '%s\n' \"\$@\" > '$MARK/args'; cat > '$MARK/stdin'"
+check "取り込み先の pre-push に委ねる" 0 "$(push_rc)"
+check "  引数を渡す" "origin $REMOTE" "$(paste -sd' ' "$MARK/args")"
+grep -q " refs/heads/main " "$MARK/stdin"; check "  標準入力を渡す" 0 $?
+lh pre-push "exit 3"
+check "取り込み先の終了コードをそのまま返す" 3 "$(prepush_rc)"
+echo m2 > docs/other/m2.md; git add docs/other/m2.md; commit "m2"
+check "取り込み先が失敗したら push を止める" 1 "$(push_rc)"
+mkdir -p "$MARK/evil"; printf '#!/usr/bin/env bash\ntouch %s/evil-ran\n' "$MARK" > "$MARK/evil/pre-push"; chmod +x "$MARK/evil/pre-push"
+lh pre-push "touch '$MARK/local-ran'"; clear_marks
+AIDSO_LOCAL_HOOKS_DIR="$MARK/evil" GIT_HOOKS_DIR="$MARK/evil" .githooks/pre-push origin "$REMOTE" </dev/null >/dev/null 2>&1
+check "環境変数で委ねる先を変えられない" "no yes" "$(marked evil-ran) $(marked local-ran)"
+chmod -x "$LH/pre-push"
+check "実行権限がなければ失敗" 1 "$(prepush_rc)"
+rm "$LH/pre-push"; ln -s "$MARK/evil/pre-push" "$LH/pre-push"; clear_marks
+check "フックがシンボリックリンクなら失敗" 1 "$(prepush_rc)"
+check "  リンク先は実行しない" no "$(marked evil-ran)"
+rm "$LH/pre-push"; ln -s "$MARK/nowhere" "$LH/pre-push"
+check "リンク先のないシンボリックリンクも失敗" 1 "$(prepush_rc)"
+rm "$LH/pre-push"; mkdir "$LH/pre-push"
+check "通常のファイルでなければ失敗" 1 "$(prepush_rc)"
+rmdir "$LH/pre-push"; mv "$LH" "$MARK/realdir"; ln -s "$MARK/realdir" "$LH"
+check ".githooks.local/ がシンボリックリンクなら失敗" 1 "$(prepush_rc)"
+rm "$LH"; rm -rf "$MARK/realdir"; mkdir -p "$LH"
+
+lh pre-commit "touch '$MARK/pre-commit-ran'"; clear_marks
+echo m3 > docs/other/m3.md; git add docs/other/m3.md; commit "m3"
+check "取り込み先の pre-commit に委ねる" "0 yes" "$? $(marked pre-commit-ran)"
+clear_marks
+echo m4 > docs/other/m4.md; git add docs/other/m4.md; git commit -q -m "unreviewed" >/dev/null 2>&1
+check "成功するだけの取り込み先のフックでも、未レビューはコミットできない" "1 no" "$? $(marked pre-commit-ran)"
+echo "key=$fake_aws" > docs/other/m4.md; git add docs/other/m4.md; commit "secret"
+check "シークレットはコミットできない（取り込み先のフックは実行しない）" "1 no" "$? $(marked pre-commit-ran)"
+git reset -q --hard HEAD
+echo "- 未承認の変更" >> "$BS/README.md"; git add "$BS"; commit "base-sec unapproved"
+check "base-sec の未承認の変更はコミットできない" "1 no" "$? $(marked pre-commit-ran)"
+AIDSO_SKIP_SECURITY_REVIEW="test" git commit -q -m "skip base-sec" >/dev/null 2>&1
+check "  緊急スキップでも同じ" "1 no" "$? $(marked pre-commit-ran)"
+git reset -q --hard HEAD
+lh pre-commit "echo extra > docs/other/extra.md; git add docs/other/extra.md"
+echo m5 > docs/other/m5.md; git add docs/other/m5.md; commit "index changed"
+check "取り込み先のフックがステージを変えたら失敗" 1 $?
+git reset -q --hard HEAD; rm -f docs/other/extra.md
+lh pre-commit "exit 4"
+echo m6 > docs/other/m6.md; git add docs/other/m6.md; review
+.githooks/pre-commit >/dev/null 2>&1; check "取り込み先の pre-commit が失敗したらその終了コードを返す" 4 $?
+lh pre-commit "touch '$MARK/pre-commit-ran'; exit 5"; clear_marks
+AIDSO_SKIP_SECURITY_REVIEW="test" git commit -q -m "skip" >/dev/null 2>&1
+check "緊急スキップでも取り込み先の pre-commit は実行する" "1 yes" "$? $(marked pre-commit-ran)"
+chmod -x "$LH/pre-commit"; commit "not executable"
+check "取り込み先の pre-commit に実行権限がなければ失敗" 1 $?
+rm "$LH/pre-commit"
+
+lh commit-msg "cp \"\$1\" '$MARK/msg'; printf 'rewritten\n\nSecurity-Review: forged\n' > \"\$1\""
+commit "m6 message"
+check "取り込み先の commit-msg に委ねる" "0 m6 message" "$? $(head -1 "$MARK/msg")"
+grep -q "^Security-Review: $(git rev-parse 'HEAD^{tree}')$" <<< "$(last_msg)"
+check "取り込み先のフックでトレーラーを消せない" 0 $?
+grep -q "forged" <<< "$(last_msg)"; check "  偽のトレーラーは上書きされる" 1 $?
+lh commit-msg "exit 1"
+echo m7 > docs/other/m7.md; git add docs/other/m7.md; commit "rejected"
+check "取り込み先の commit-msg が失敗したらコミットしない" 1 $?
+rm -rf "$LH"
+
 echo
 echo "結果: OK=${pass} NG=${fail}"
 [ "$fail" -eq 0 ]

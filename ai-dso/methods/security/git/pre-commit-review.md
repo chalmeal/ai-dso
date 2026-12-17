@@ -11,7 +11,7 @@ AI が生成した変更も人が書いた変更も、ステージされた差�
 | --- | --- | --- |
 | Claude Code skill | [.claude/skills/pre-commit-security-review/SKILL.md](../../../../.claude/skills/pre-commit-security-review/SKILL.md) | ステージ済み差分をチェック観点に沿ってレビューし、合格なら記録する |
 | Claude Code hook | [.claude/hooks/require-security-review.sh](../../../../.claude/hooks/require-security-review.sh)（[.claude/settings.json](../../../../.claude/settings.json) で登録） | Claude が `git commit` を実行する前に、レビュー済みかを検証して未実施なら拒否する。`--no-verify` や `-a` も拒否 |
-| git hooks | [.githooks/pre-commit](../../../../.githooks/pre-commit)、[.githooks/commit-msg](../../../../.githooks/commit-msg) | 人・AIを問わず、コミット時にシークレット検出とレビュー済みの検証を行う。コミットに `Security-Review` トレーラーを付与する |
+| git hooks | [.githooks/pre-commit](../../../../.githooks/pre-commit)、[.githooks/commit-msg](../../../../.githooks/commit-msg) | 人・AIを問わず、コミット時にシークレット検出とレビュー済みの検証を行う。コミットに `Security-Review` トレーラーを付与する。取り込み先の独自のフック（`.githooks.local/`）は、`pre-commit` では ai-dso の検査に合格した後に、`commit-msg` ではトレーラーの付与の前に実行する（[取り込み先の git hooks](../../develop/adoption.md#取り込み先の-git-hooks)） |
 
 ```mermaid
 flowchart LR

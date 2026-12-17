@@ -86,10 +86,10 @@ ai-dso が private の間は、指示する人が自分の git の認証で ai-d
 
    | 確認すること | ai-dso の前提 |
    | --- | --- |
-   | 衝突するファイル | 取り込み先にすでにある `sync`・`seed` のファイルで、内容が違うもの。`sync` のディレクトリ（`.githooks/` など）にある、ai-dso にないファイル |
+   | 衝突するファイル | 取り込み先にすでにある `sync`・`seed` のファイルで、内容が違うもの。`sync` のディレクトリ（`.githooks/` など）にある、ai-dso にないファイル（`.githooks/` の独自のフックは `.githooks.local/` に移して解消する。[取り込み先の git hooks](#取り込み先の-git-hooks)） |
    | 既定ブランチ | `security.yml` は `master` が前提（`adapt` で調整する） |
    | 言語・パッケージ管理 | CI の #8（SCA）・#9（SAST）は `apps/` の pnpm・JavaScript/TypeScript が前提。ほかの言語では、base-sec の BS-CICD-07・10 を満たすツールに置き換える |
-   | 既存の git hooks | `core.hooksPath=.githooks`。husky・lefthook などがあれば、どちらかにまとめる |
+   | 既存の git hooks | `core.hooksPath=.githooks`。取り込み先の独自のフック（`pre-commit`・`commit-msg`・`pre-push`）は `.githooks.local/` に置く（[取り込み先の git hooks](#取り込み先の-git-hooks)）。husky・lefthook などがあれば、どちらかにまとめる |
    | 既存の AI の設定 | `AGENTS.md`・`CLAUDE.md`・`.claude/settings.json` が既存のルールとどう重なるか |
    | タスク管理・テンプレート | Issue・PR テンプレート、ラベル（GitHub Issues 以外ならその対応） |
    | 既存コードと base-sec | [baseline.md](../../../docs/security/base-sec/baseline.md) の基準に違反していそうな箇所（導入後に Issue にする） |
@@ -135,6 +135,29 @@ ai-dso が private の間は、指示する人が自分の git の認証で ai-d
 - 導入前のコミットには `Security-Review` トレーラーがありませんが、セキュリティ CI の #2 は PR のコミットだけを確認するため、導入後のコミットから対象になります。
 - `scripts/security-review/pr-summary.sh` は、リモートの既定ブランチ（`origin/HEAD`）と比べます。`origin/HEAD` がないクローンでは `git remote set-head origin --auto` を実行します。
 - 手法ドキュメントにある ADR へのリンク（`docs/plan/...`）は、ai-dso のリポジトリの計画を指します。取り込み先にはないため、ai-dso のリポジトリで参照します。
+
+## 取り込み先の git hooks
+
+`.githooks/` は `sync` のため、取り込み先は独自のフックを置けません。git は `core.hooksPath`（`.githooks`）のフックしか実行しないため、
+ai-dso のフックから、取り込み先のフックに処理を委ねます
+（[ADR-034・035](../../../docs/plan/20261217_feat-18-local-git-hooks/001-local-git-hooks.md#決定事項adr)）。
+
+- 取り込み先のフックは、リポジトリのルートの `.githooks.local/<フック名>` に置き、実行権限を付けてコミットします。対象は `pre-commit`・`commit-msg`・`pre-push` です。
+- `.githooks.local/` は manifest にないため、`sync.sh` の衝突・改変の検出の対象になりません。
+- 置き場所は固定で、環境変数などでは変えられません。`.githooks.local/` がなければ、ai-dso のフックの動作は変わりません。
+
+| フック | 実行順 |
+| --- | --- |
+| `pre-push` | 取り込み先のフックに、git からの引数・標準入力をそのまま渡し、終了コードを返す |
+| `pre-commit` | ai-dso の検査（base-sec の承認の確認 → シークレットの検出 → レビュー済みの確認）に合格したときだけ、取り込み先のフックを実行する。取り込み先のフックがステージの内容を変えたら失敗する |
+| `commit-msg` | 取り込み先のフックを先に実行し、成功したら ai-dso が `Security-Review` などのトレーラーを付ける（取り込み先のフックはトレーラーのないメッセージを検査する） |
+
+- 次の場合、ai-dso のフックは失敗します（取り込み先のフックが黙って無効にならないよう、安全側に倒す）。
+  - フック、または `.githooks.local/` 自体がシンボリックリンクのとき（リポジトリの外のファイルを実行させないため）
+  - フックが通常のファイルでないとき、実行権限がないとき（`chmod +x` するか、`scripts/setup.sh` を実行し直します）
+- 取り込み先の `pre-commit` では、ステージを変えません。フォーマッタなどは自動で修正せずに失敗させ、開発者が直して再ステージ・再レビューします。
+- 人間が緊急時に `AIDSO_SKIP_SECURITY_REVIEW` でレビューをスキップしても、取り込み先の `pre-commit` は実行します。
+- `.githooks.local/` のフックは開発者の手元で毎回実行されるコードです。ai-dso の検査は回避できませんが、`sync` の改変検出が効かないため、変更は PR で人間が確認します。責任者のレビューを必須にするかは、pj-sec や CODEOWNERS で決めます。
 
 ## 更新の取り込み（同期）
 

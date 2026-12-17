@@ -9,6 +9,11 @@ ai-dso の版ごとの変更点です。取り込み先に配る変更（[.ai-ds
 
 ## 未リリース
 
+### 追加
+
+- 取り込み先の git hooks: `.githooks.local/` に置いた取り込み先の `pre-commit`・`commit-msg`・`pre-push` を、ai-dso のフックから実行する（`.githooks/pre-push` を追加）。ai-dso の検査・トレーラーは取り込み先のフックで回避・上書きできない。シンボリックリンク・実行権限のないフックは失敗にする（[取り込み先の git hooks](ai-dso/methods/develop/adoption.md#取り込み先の-git-hooks)）
+- `scripts/setup.sh`: `.githooks.local/` があれば、そのフックに実行権限を付ける
+
 ### 変更
 
 - `SECURITY.md`: 報告窓口を GitHub の Private vulnerability reporting に定め、窓口が使えない場合の直接連絡と、取り込み先での読み替えを追記
