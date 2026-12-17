@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# ai-dso pre-push hook
+#   取り込み先のフック（.githooks.local/pre-push）があれば、引数・標準入力をそのまま渡して実行し、終了コードを返す。
+#   なければ何もせずに成功する（ADR-034）。
+#
+# 有効化: scripts/setup.sh（git config core.hooksPath .githooks）
+set -euo pipefail
+
+cd "$(git rev-parse --show-toplevel)"
+# shellcheck source=../scripts/security-review/lib.sh
+. scripts/security-review/lib.sh
+
+local_hook="$(aidso_local_hook pre-push)"
+[ -n "$local_hook" ] || exit 0
+exec "$local_hook" "$@"

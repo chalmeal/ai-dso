@@ -3,6 +3,8 @@
 #   0. base-sec（全プロジェクト共通のセキュリティ基準）の変更に、変更履歴での承認の記入があるかの検証
 #   1. シークレットの検出（gitleaks があれば gitleaks、なければ簡易パターン）
 #   2. ステージ内容がセキュリティレビュー済みかの検証
+#   3. 取り込み先のフック（.githooks.local/pre-commit）があれば実行し、ステージ内容が変わっていないかを確認（ADR-034・035）
+#      0〜2 に合格したときだけ実行するため、取り込み先のフックで ai-dso の検査を回避できない。
 #
 # 有効化: scripts/setup.sh（git config core.hooksPath .githooks）
 set -euo pipefail
@@ -25,6 +27,9 @@ EOF
   exit 1
 fi
 
+# 取り込み先のフックを検証する（シンボリックリンク・実行権限なしなどは、スキップの有無にかかわらずここで失敗させる）
+local_hook="$(aidso_local_hook pre-commit)"
+
 # --- 緊急時のスキップ（理由を必須とし、ログに残す） -------------------------
 if [ -n "${AIDSO_SKIP_SECURITY_REVIEW:-}" ]; then
   log="$(git rev-parse --git-path ai-dso/skip.log)"
@@ -33,7 +38,9 @@ if [ -n "${AIDSO_SKIP_SECURITY_REVIEW:-}" ]; then
     "$(aidso_staged_tree)" "$AIDSO_SKIP_SECURITY_REVIEW" >> "$log"
   echo "[ai-dso] 警告: セキュリティレビューをスキップしました（理由: ${AIDSO_SKIP_SECURITY_REVIEW}）" >&2
   echo "[ai-dso]       事後に必ずレビューを実施してください。記録: $log" >&2
-  exit 0
+  # スキップの対象は ai-dso のレビューだけ。取り込み先のフックは実行する
+  [ -n "$local_hook" ] || exit 0
+  exec "$local_hook" "$@"
 fi
 
 # --- 1. シークレット検出 ----------------------------------------------------
@@ -53,6 +60,22 @@ if ! aidso_is_reviewed; then
 
   ※ レビュー後にステージ内容を変更した場合は再レビューが必要です。
 EOF
+  exit 1
+fi
+
+# --- 3. 取り込み先のフック --------------------------------------------------
+[ -n "$local_hook" ] || exit 0
+reviewed_tree="$(aidso_staged_tree)"
+rc=0
+"$local_hook" "$@" || rc=$?
+[ "$rc" -eq 0 ] || exit "$rc"
+if [ "$(aidso_staged_tree)" != "$reviewed_tree" ]; then
+  cat >&2 <<'EOF2'
+[ai-dso] コミットを中止しました: 取り込み先のフック（.githooks.local/pre-commit）がステージ内容を変更しました。
+
+  レビュー済みの内容と違うものはコミットできません。取り込み先のフックではステージを変更せず、
+  変更が必要な場合は失敗させてください。変更を確認して再ステージし、レビューをやり直してください。
+EOF2
   exit 1
 fi
 

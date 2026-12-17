@@ -5,12 +5,19 @@
 #   Security-Review: skipped          … AIDSO_SKIP_SECURITY_REVIEW でスキップ
 #   Base-Sec-Approved-By: <承認者>    … base-sec の変更履歴に記入された承認者
 #   （HEADから内容の変更がない場合は付与しない）
+# 取り込み先のフック（.githooks.local/commit-msg）があれば先に実行し、成功したらトレーラーを付与する。
+# トレーラーを最後に付けるため、取り込み先のフックで消せない（ADR-034・035）。
 set -euo pipefail
 
 msg_file="$1"
 cd "$(git rev-parse --show-toplevel)"
 # shellcheck source=../scripts/security-review/lib.sh
 . scripts/security-review/lib.sh
+
+local_hook="$(aidso_local_hook commit-msg)"
+if [ -n "$local_hook" ]; then
+  "$local_hook" "$@"
+fi
 
 tree="$(aidso_staged_tree)"
 [ "$tree" = "$(aidso_head_tree)" ] && exit 0

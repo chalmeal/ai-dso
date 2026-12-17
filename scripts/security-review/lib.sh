@@ -157,3 +157,41 @@ aidso_secret_scan() {
   done < <(git diff --cached --name-only --diff-filter=ACMR)
   return "$found"
 }
+
+# 取り込み先の git hooks（.githooks.local/<フック名>）のパスを検証する（ADR-034）
+#   フックがない場合は何も出力せず 0、実行してよい場合はパスを出力して 0、実行できない場合は 1 を返す。
+#   委ねる先はワークツリーのルートの .githooks.local/ に固定し、環境変数・$0 などからは作らない。
+#   シンボリックリンク・通常のファイルでないもの・実行権限のないものは、安全側に倒して失敗にする。
+aidso_local_hook() {
+  local name=$1 root dir path
+  case "$name" in
+    pre-commit | commit-msg | pre-push) ;;
+    *) echo "[ai-dso] 取り込み先のフックに委ねられないフック名です: $name" >&2; return 1 ;;
+  esac
+  root="$(git rev-parse --show-toplevel)" || return 1
+  dir="$root/.githooks.local"
+  path="$dir/$name"
+  if [ -L "$dir" ]; then
+    echo "[ai-dso] .githooks.local/ がシンボリックリンクのため、取り込み先のフックを実行しません（通常のディレクトリにしてください）。" >&2
+    return 1
+  fi
+  [ -e "$dir" ] || return 0
+  if [ ! -d "$dir" ]; then
+    echo "[ai-dso] .githooks.local がディレクトリではないため、取り込み先のフックを実行しません。" >&2
+    return 1
+  fi
+  if [ -L "$path" ]; then
+    echo "[ai-dso] .githooks.local/$name がシンボリックリンクのため実行しません（通常のファイルにしてください）。" >&2
+    return 1
+  fi
+  [ -e "$path" ] || return 0
+  if [ ! -f "$path" ]; then
+    echo "[ai-dso] .githooks.local/$name が通常のファイルではないため実行しません。" >&2
+    return 1
+  fi
+  if [ ! -x "$path" ]; then
+    echo "[ai-dso] .githooks.local/$name に実行権限がありません。chmod +x .githooks.local/$name（または scripts/setup.sh）を実行してください。" >&2
+    return 1
+  fi
+  printf '%s\n' "$path"
+}
